@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sarangsho-direct-release
+  group: nirjas-direct-release
   cancel-in-progress: false
 
 jobs:
@@ -41,10 +41,10 @@ jobs:
           test -n "$KEYSTORE_PASSWORD" || { echo "Missing SNGSO_KEYSTORE_PASSWORD"; exit 1; }
           test -n "$KEY_ALIAS" || { echo "Missing SNGSO_KEY_ALIAS"; exit 1; }
           test -n "$KEY_PASSWORD" || { echo "Missing SNGSO_KEY_PASSWORD"; exit 1; }
-          mkdir -p "$RUNNER_TEMP/sarangsho-signing"
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/sarangsho-signing/release.jks"
-          test -s "$RUNNER_TEMP/sarangsho-signing/release.jks"
-          echo "SNGSO_KEYSTORE_PATH=$RUNNER_TEMP/sarangsho-signing/release.jks" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/nirjas-signing"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/nirjas-signing/release.jks"
+          test -s "$RUNNER_TEMP/nirjas-signing/release.jks"
+          echo "SNGSO_KEYSTORE_PATH=$RUNNER_TEMP/nirjas-signing/release.jks" >> "$GITHUB_ENV"
           echo "SNGSO_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "SNGSO_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "SNGSO_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
@@ -76,7 +76,7 @@ jobs:
       - name: Upload signed release APK
         uses: actions/upload-artifact@v7
         with:
-          name: sarangsho-plus-direct-release
+          name: nirjas-direct-release
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/apk/release/*.apk.sha256
