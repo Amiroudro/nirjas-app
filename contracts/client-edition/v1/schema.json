@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sarangsho-plus.local/contracts/client-edition/v1/schema.json",
-  "title": "Sarangsho Plus client edition projection",
+  "$id": "https://nirjas.local/contracts/client-edition/v1/schema.json",
+  "title": "Nirjas client edition projection",
   "description": "Proposed read-only Android delivery projection. This is not yet an engine API contract.",
   "type": "object",
   "additionalProperties": false,

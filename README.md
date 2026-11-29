@@ -1,12 +1,12 @@
-# Sarangsho Plus Android
+# Nirjas Android
 
 A Bangla-first editorial intelligence and exam-preparation app for Bangladesh.
 
-This repository contains the Android client. The editorial engine lives separately in [Amiroudro/new-sngso](https://github.com/Amiroudro/new-sngso). The client is designed to consume versioned, validated edition artifacts in a future integration; the current Android prototype uses labelled local sample content. It does not scrape publishers or generate editorial claims itself.
+This repository contains the Android client. The editorial engine lives separately in [Amiroudro/nirjas-engine](https://github.com/Amiroudro/nirjas-engine). The client is designed to consume versioned, validated edition artifacts in a future integration; the current Android prototype uses labelled local sample content. It does not scrape publishers or generate editorial claims itself.
 
 ## Product experience
 
-Sarangsho Plus helps readers move from a verified news event to understanding, context, and exam practice.
+Nirjas helps readers move from a verified news event to understanding, context, and exam practice.
 
 The current Compose prototype contains 48 navigation destinations across:
 - First-run goals and topic interests
@@ -25,11 +25,11 @@ This is an expanding screen inventory, not a required count. A route is added on
 - Kotlin + Jetpack Compose
 - Material 3 and Navigation Compose
 - Kotlin 2.0.21, Android Gradle Plugin 8.7.3, Gradle 8.9, JDK 17
-- Semantic light/dark theme tokens in SarangshoTheme.kt
+- Semantic light/dark theme tokens in NirjasTheme.kt
 - Unit and Compose instrumentation test dependencies
 - GitHub Actions build, unit-test and emulator smoke-test workflow
 
-Open the project in Android Studio, allow Gradle sync and run the app configuration on a device or emulator. The Gradle Wrapper is committed and the GitHub Actions workflow uses it. The routine pull-request workflow runs JVM tests, compiles the Android instrumentation test APK, and assembles debug and unsigned release APKs. A separate emulator job executes the instrumentation suite on API 28 AOSP using software CPU emulation. Latest verification: [GitHub Actions run 45984631554](https://github.com/Amiroudro/Sngso-app-all/actions/runs/45984631554) on commit `9553c45c9bd834d798170556cfa8ad46698f5100`; all 46 instrumentation tests passed (0 failures, 0 skipped), and debug plus unsigned release APKs were assembled. The run includes the adaptive launcher-icon regression test.
+Open the project in Android Studio, allow Gradle sync and run the app configuration on a device or emulator. The Gradle Wrapper is committed and the GitHub Actions workflow uses it. The routine pull-request workflow runs JVM tests, compiles the Android instrumentation test APK, and assembles debug and unsigned release APKs. A separate emulator job executes the instrumentation suite on API 28 AOSP using software CPU emulation. Latest verification: [GitHub Actions run 45984631554](https://github.com/Amiroudro/nirjas-app/actions/runs/45984631554) on commit `9553c45c9bd834d798170556cfa8ad46698f5100`; all 46 instrumentation tests passed (0 failures, 0 skipped), and debug plus unsigned release APKs were assembled. The run includes the adaptive launcher-icon regression test.
 
 ## Design principles
 
@@ -55,6 +55,6 @@ The UI is still a prototype. Authentication, cloud sync, engine/API integration,
 
 ## Related projects and guidance
 
-- Editorial engine: [Amiroudro/new-sngso](https://github.com/Amiroudro/new-sngso)
+- Editorial engine: [Amiroudro/nirjas-engine](https://github.com/Amiroudro/nirjas-engine)
 - [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)
 - [Impeccable](https://github.com/pbakaus/impeccable)

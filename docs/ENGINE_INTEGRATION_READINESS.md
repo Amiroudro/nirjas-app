@@ -8,7 +8,7 @@
 - The installed signed APK was manually tested by the project owner. First launch, onboarding, navigation, reading, search, learning and settings were reported working on a physical Android phone.
 - Android CI and the signed release workflow have passed for the release commit.
 - The Android repository README explicitly identifies the current content as labelled local sample content.
-- The Android manifest currently declares the launcher activity and the `sarangsho://app/{route}` deep-link contract. It does not declare the Android `INTERNET` permission.
+- The Android manifest currently declares the launcher activity and the `nirjas://app/{route}` deep-link contract. It does not declare the Android `INTERNET` permission.
 - The app module currently has no HTTP client, serialization library, or Room database dependency. Reader display preferences use DataStore; other prototype collections and learning records remain device-local.
 - The editorial engine repository is a separate project. Its README describes a foundation milestone: versioned contracts, runtime schema validation, deterministic hashing and fail-closed permission evaluation exist, while collection, persistence adapters, editorial production and publication are not implemented.
 

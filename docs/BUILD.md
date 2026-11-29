@@ -60,7 +60,7 @@ The wrapper verifies the downloaded Gradle distribution against the pinned SHA-2
 
 Latest completed current-head verification:
 
-- Workflow run: [45984631554](https://github.com/Amiroudro/Sngso-app-all/actions/runs/45984631554)
+- Workflow run: [45984631554](https://github.com/Amiroudro/nirjas-app/actions/runs/45984631554)
 - Branch: `fix/android-build-verification`
 - PR head commit: `9553c45c9bd834d798170556cfa8ad46698f5100`.
 - Overall workflow: **success**. Both `unit-and-build` and `compose-instrumentation` jobs completed successfully.
@@ -114,7 +114,7 @@ dispatch requires the workflow to exist on the default branch. The release job
 fails closed if any signing secret is missing and does not fall back to an
 unsigned APK.
 
-Download the `sarangsho-plus-direct-release` artifact from the successful run.
+Download the `nirjas-direct-release` artifact from the successful run.
 Verify the accompanying `.sha256` file before sharing the APK. Install and
 smoke-test the release APK on a physical Android device before wider
 distribution. Do not share the keystore or signing secrets with testers.

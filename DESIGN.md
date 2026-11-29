@@ -1,4 +1,4 @@
-# Sarangsho Plus design system
+# Nirjas design system
 
 ## Product mode and visual direction
 
@@ -38,7 +38,7 @@ The existing Compose prototype already establishes this visual world. Extend it;
 | Success | #287A59 | #287A59 | Confirmed success |
 | Error | #B3261E | #FFB4AB | Failure only |
 
-All UI colors are centralized in SarangshoTheme.kt. Screens should use MaterialTheme.colorScheme or SarangshoPalette. Do not add per-screen hex values.
+All UI colors are centralized in NirjasTheme.kt. Screens should use MaterialTheme.colorScheme or NirjasPalette. Do not add per-screen hex values.
 
 ## Typography
 

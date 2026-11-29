@@ -16,7 +16,7 @@ Primary users are Bangladeshi readers preparing for BCS, bank recruitment and ot
 
 ## Product Purpose
 
-Sarangsho Plus turns current affairs into a structured learning experience. A reader should be able to understand an event quickly, inspect its chronology and sources, connect it to broader concepts, practise exam-style questions, and revisit what they learned.
+Nirjas turns current affairs into a structured learning experience. A reader should be able to understand an event quickly, inspect its chronology and sources, connect it to broader concepts, practise exam-style questions, and revisit what they learned.
 
 ## Positioning
 
@@ -33,7 +33,7 @@ The product connects a source-aware daily briefing to a reusable study system: t
 ## Capabilities and Constraints
 
 - The current branch contains an early Compose screen prototype, not a complete verified application.
-- The repository has a working Gradle Android project scaffold. Routine CI runs JVM unit tests, compiles the Android instrumentation test APK and assembles debug and unsigned release APKs. A separate API 28 AOSP emulator job executes the instrumentation suite. Latest verification run [`45984631554`](https://github.com/Amiroudro/Sngso-app-all/actions/runs/45984631554) on commit `9553c45c9bd834d798170556cfa8ad46698f5100` passed all 46 authored instrumentation tests (0 failures, 0 skipped), including the launcher-icon declaration/resolution test; this does not replace physical-device, visual or accessibility testing.
+- The repository has a working Gradle Android project scaffold. Routine CI runs JVM unit tests, compiles the Android instrumentation test APK and assembles debug and unsigned release APKs. A separate API 28 AOSP emulator job executes the instrumentation suite. Latest verification run [`45984631554`](https://github.com/Amiroudro/nirjas-app/actions/runs/45984631554) on commit `9553c45c9bd834d798170556cfa8ad46698f5100` passed all 46 authored instrumentation tests (0 failures, 0 skipped), including the launcher-icon declaration/resolution test; this does not replace physical-device, visual or accessibility testing.
 - The separate editorial engine and its rights/verification rules remain authoritative for news content.
 - Sample content must be labelled as sample. Never fabricate live stories, source comparisons, user activity, progress, scores or data values.
 - Authentication, cloud persistence/synchronization, offline editions, push delivery, analytics and engine APIs are not connected unless separately implemented and verified. Several prototype features persist locally with SharedPreferences; local storage must not be mistaken for account sync or a production data layer.
@@ -50,14 +50,14 @@ The onboarding flow saves a learner's primary goal and topic interests locally o
 
 ## Brand Commitments
 
-- Product name: Sarangsho Plus.
+- Product name: Nirjas.
 - The interface is Bangla-first, clear, serious, readable and locally grounded.
 - It should feel like a carefully edited digital reading product, not a generic AI dashboard.
 - Preserve source transparency, factual restraint and a calm editorial tone.
 
 ## Evidence on Hand
 
-- app/src/main/java/com/sarangsho/plus/MainActivity.kt contains the first-pass Compose prototype.
+- app/src/main/java/com/nirjas/plus/MainActivity.kt contains the first-pass Compose prototype.
 - DESIGN.md records the existing paper, ink and teal visual language.
 - The content engine is separate from this Android repository.
 - No verified production API, account system, published Android build or user analytics are present in this branch.

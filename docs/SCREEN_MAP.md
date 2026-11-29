@@ -1,4 +1,4 @@
-# Sarangsho Plus — Screen map and interaction contract
+# Nirjas — Screen map and interaction contract
 
 ## Navigation model
 Four persistent destinations form the primary navigation: Today, Learn, Library and Explore. Profile, notifications and settings are reached from the top bar. Detail experiences are pushed onto the navigation stack and retain a clear back path. Today links to the edition archive, and Vocabulary Lab opens a detail view for the selected word. Search is reachable from primary surfaces. Do not place every feature in the bottom bar.

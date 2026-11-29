@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.sarangsho.plus"
+    namespace = "com.nirjas.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.sarangsho.plus"
+        applicationId = "com.nirjas.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

@@ -51,7 +51,7 @@ Current prototype route inventory: **48 destinations**. This count is descriptiv
 | 45 | privacy | Privacy and data | Account |
 | 46 | help | Help centre | Support |
 | 47 | feedback | Feedback | Support |
-| 48 | about | About Sarangsho Plus | Support |
+| 48 | about | About Nirjas | Support |
 
 
 ## Primary navigation
