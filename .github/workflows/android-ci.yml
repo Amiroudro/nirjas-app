@@ -46,14 +46,8 @@ jobs:
           ./gradlew --version
           java -version
           sdkmanager --list_installed
-      - name: Run unit tests
-        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
-      - name: Compile and assemble instrumentation test APK
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebugAndroidTest
-      - name: Assemble debug APK
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
-      - name: Assemble unsigned release APK
-        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+      - name: Run JVM tests and assemble all APKs in one Gradle build
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:assembleDebug :app:assembleRelease
       - name: Upload unsigned release APK
         uses: actions/upload-artifact@v7
         with:
@@ -69,17 +63,9 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Emulator boot is comparatively expensive. For an unmerged PR this job
-  # runs only for non-draft PRs and only after the routine build succeeds.
-  # workflow_dispatch is also available for deliberate manual reruns.
+  # Start the emulator independently so device failures are visible alongside JVM results.
   compose-instrumentation:
-    needs: unit-and-build
-    if: >-
-      always() &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'pull_request' &&
-        !github.event.pull_request.draft &&
-        needs.unit-and-build.result == 'success'))
+    if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # GitHub-hosted Linux runners may not expose KVM. Recent Android Emulator
@@ -99,6 +85,12 @@ jobs:
           cmdline-tools-version: 12266719
           packages: 'platform-tools platforms;android-28 platforms;android-35 build-tools;35.0.0'
           accept-android-sdk-licenses: true
+      - name: Give this ephemeral runner access to its KVM device
+        run: |
+          if [ -c /dev/kvm ]; then
+            sudo chown "$(id -u)" /dev/kvm
+            test -w /dev/kvm
+          fi
       - name: Run Compose smoke test on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -109,6 +101,8 @@ jobs:
           arch: x86_64
           profile: pixel_2
           cores: 2
+          ram-size: 3072M
+          heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 900
           disable-animations: true
@@ -117,6 +111,10 @@ jobs:
           # turn a successful test run into a false failure.
           script: |
             set +e; adb logcat -c; adb logcat -v threadtime > emulator-logcat.txt & LOGCAT_PID=$!; ./gradlew --no-daemon --stacktrace :app:connectedDebugAndroidTest; TEST_EXIT=$?; kill "$LOGCAT_PID" 2>/dev/null || true; wait "$LOGCAT_PID" 2>/dev/null || true; exit "$TEST_EXIT"
+      - name: Show exception class and stack on failure
+        if: failure()
+        run: |
+          grep -E 'AndroidRuntime:|OutOfMemoryError|Fatal signal|am_crash' emulator-logcat.txt | tail -80 | cut -c1-300 || true
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v7

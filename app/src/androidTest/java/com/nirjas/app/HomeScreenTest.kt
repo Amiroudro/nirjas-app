@@ -510,5 +510,12 @@ class HomeScreenTest {
         composeRule.onNodeWithText("English").performClick()
         composeRule.onNodeWithText("বাংলা").assertIsDisplayed()
         composeRule.onNodeWithText("Refresh").assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 15000) {
+            composeRule.onAllNodesWithText("Quiz").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("daily-tab-1").performClick()
+        composeRule.onNodeWithTag("daily-tab-2").performClick()
+        composeRule.onNodeWithTag("daily-option-0-0").performScrollTo().performClick()
+        composeRule.onNodeWithTag("daily-answer-0").performScrollTo().assertIsDisplayed()
     }
 }
