@@ -1,0 +1,52 @@
+name: Signed APK reader smoke check
+on:
+  push:
+    branches: [ops/verify-release-reader]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.actor == github.repository_owner && github.repository == 'Amiroudro/nirjas-app'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50340367678
+          github-token: ${{ github.token }}
+          name: nirjas-direct-release
+          path: release
+      - name: Verify the signed bytes before installing
+        run: echo "42647504e558663ae7a8af6923a5a803e1e8cfd31e2db445fc0a1b60573f9c24  release/app-release.apk" | sha256sum -c -
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 12266719
+          packages: 'platform-tools platforms;android-28 platforms;android-35 build-tools;35.0.0'
+          accept-android-sdk-licenses: true
+      - name: Give this ephemeral runner access to its KVM device
+        run: |
+          if [ -c /dev/kvm ]; then
+            sudo chown "$(id -u)" /dev/kvm
+            test -w /dev/kvm
+          fi
+      - name: Run Compose smoke test on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          # API 28 AOSP keeps the guest system lighter on TCG-only hosted runners.
+          # The app still compiles against SDK 35 and supports API 26+.
+          api-level: 28
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 3072M
+          heap-size: 512M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-boot-timeout: 900
+          disable-animations: true
+          script: python smoke.py
