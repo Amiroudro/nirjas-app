@@ -1,0 +1,21 @@
+name: Inspect previous emulator crash
+on:
+  push:
+    branches: [ops/inspect-nirjas-test]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: compose-instrumentation-diagnostics
+          run-id: 50334682319
+          github-token: ${{ github.token }}
+      - name: Show crash type and stack frames
+        run: |
+          grep -E 'AndroidRuntime:|OutOfMemoryError|Fatal signal|DEBUG .*backtrace|am_crash|Low memory|lowmemorykiller' emulator-logcat.txt | tail -n 80 | cut -c1-300 || true
