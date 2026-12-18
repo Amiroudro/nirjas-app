@@ -29,6 +29,7 @@ import androidx.navigation.compose.*
 
 private data class Page(val destination: AppDestination, val title: String)
 private val pages = listOf(
+    Page(AppDestination.Daily, "দৈনিক সংস্করণ"),
     Page(AppDestination.Welcome, "স্বাগতম"), Page(AppDestination.Signin, "সাইন ইন"), Page(AppDestination.Home, "আজকের ব্রিফিং"), Page(AppDestination.Learn, "শিখুন"),
     Page(AppDestination.Feed, "সব সংবাদ"), Page(AppDestination.Article, "সংবাদের বিস্তারিত"), Page(AppDestination.Summary, "তিন-স্তরের সারাংশ"),
     Page(AppDestination.Timeline, "ঘটনার টাইমলাইন"), Page(AppDestination.Perspectives, "পত্রিকার দৃষ্টিভঙ্গি"),
@@ -145,6 +146,7 @@ private fun Screen(destination: AppDestination, nav: NavHostController) {
     when (destination) {
         AppDestination.Welcome -> Welcome(nav)
         AppDestination.Signin -> SignIn(nav)
+        AppDestination.Daily -> DailyReader()
         AppDestination.Home -> Home(nav)
         AppDestination.Learn -> LearningHub(nav)
         AppDestination.Feed -> Feed(nav)

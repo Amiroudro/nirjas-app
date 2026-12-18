@@ -502,4 +502,13 @@ class HomeScreenTest {
         composeRule.onNodeWithText("1 / 1 সঠিক").assertIsDisplayed()
     }
 
+
+    @Test
+    fun publishedEditionOpensAndSwitchesLanguages() {
+        completeOnboarding()
+        composeRule.onNodeWithTag("daily-open").performScrollTo().performClick()
+        composeRule.onNodeWithText("English").performClick()
+        composeRule.onNodeWithText("বাংলা").assertIsDisplayed()
+        composeRule.onNodeWithText("Refresh").assertIsDisplayed()
+    }
 }

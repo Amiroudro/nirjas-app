@@ -67,7 +67,7 @@ jobs:
           name: nirjas-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 30
 
   # Emulator boot is comparatively expensive. For an unmerged PR this job
   # runs only for non-draft PRs and only after the routine build succeeds.
