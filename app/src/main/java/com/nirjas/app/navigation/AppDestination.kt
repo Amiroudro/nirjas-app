@@ -10,6 +10,7 @@ enum class AppDestination(val route: String) {
     Welcome("welcome"),
     Signin("signin"),
     Home("home"),
+    Daily("daily"),
     Learn("learn"),
     Feed("feed"),
     Article("article"),

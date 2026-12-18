@@ -177,6 +177,7 @@ private fun rememberReaderPreferences(context: Context): ReaderPreferences {
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        DailyPreview { nav.navigate(AppDestination.Daily.route) }
         Intro("আজকের ব্রিফিং", "গুরুত্বপূর্ণ ঘটনা থেকে প্রেক্ষাপট, ধারণা ও পরীক্ষার প্রস্তুতি।")
         Surface(
             color = MaterialTheme.colorScheme.primary,
