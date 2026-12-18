@@ -1,7 +1,8 @@
 name: Direct APK Release
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [ops/signed-0.2.0]
 
 permissions:
   contents: read
@@ -12,9 +13,16 @@ concurrency:
 
 jobs:
   signed-release-apk:
+    if: github.repository == 'Amiroudro/nirjas-app' && github.actor == github.repository_owner && github.event.created == true && github.run_attempt == 1
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: 76dc3fc1810d4f6fabd914b83a7eee62a0082e01
+          persist-credentials: false
+      - name: Verify exact tested revision
+        run: test "$(git rev-parse HEAD)" = "76dc3fc1810d4f6fabd914b83a7eee62a0082e01"
 
       - uses: actions/setup-java@v6
         with:
@@ -71,6 +79,8 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           sha256sum "$APK" > "$APK.sha256"
+          sha256sum --check "$APK.sha256"
+          cat "$APK.sha256"
           echo "Verified signed APK: $APK"
 
       - name: Upload signed release APK
