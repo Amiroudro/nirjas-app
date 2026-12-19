@@ -46,6 +46,7 @@ import '../data/story_lenses.dart';
 import '../data/strings.dart';
 import '../data/word_index.dart';
 import '../models.dart';
+import '../widgets/study_session.dart';
 import '../services/low_data_service.dart';
 import '../services/share_service.dart';
 import '../services/tts_service.dart';
@@ -1452,6 +1453,11 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
       // _dnaBlock. The evidence button stays here, above the tiles.
       const SizedBox(height: AppSpacing.s20),
       _ViewEvidenceButton(story: story, state: _state),
+      StudySession(
+        key: ValueKey('study-${edition.date}-${story.id}-$newsLang'),
+        story: story,
+        lang: newsLang,
+      ),
       // বিস্তারিত redesign (2026-11-28): the post-lead body is
       // grouped into NirjasAccordion sections — the same component
       // as the 30s / 2min disclosures below, first section open,

@@ -1,5 +1,7 @@
 # Nirjas App — current working app (handover 2026-12-19)
 
+[19 December upgrade report, test results and release checklist](RELEASE_2026-12-19.md)
+
 This is the **real, working** Nirjas Flutter app, pushed 2026-12-19 at Rudro's
 explicit order so GPT Codex (or any collaborator) can work with it completely.
 It replaces/coexists with earlier experimental code in this repo; where they

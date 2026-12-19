@@ -73,7 +73,24 @@ String _toBnDigits(String s) =>
 /// A number token inside a fact value: optional currency prefix,
 /// grouped/decimal digits, optional percent sign.
 final RegExp _numberToken =
-    RegExp(r'([$৳])?(\d[\d,]*(?:\.\d+)?)(%)?');
+    RegExp(r'([$৳])?(\d+(?:,\d+)*(?:\.\d+)?)(%)?');
+
+// A substring such as 10 in 110, or ১ in ১ হাজার ৫১৩, cannot
+// stand alone as the answer. Check digit spans before blanking.
+final _compound = RegExp(
+  r'\d+(?:,\d+)*(?:\.\d+)?\s+(?:হাজার|লাখ|লক্ষ|কোটি|শত|দশমিক|'
+  r'thousand|lakh|crore|million|billion|hundred|point)\s+\d+(?:,\d+)*(?:\.\d+)?',
+  caseSensitive: false,
+);
+
+bool _uniqueNumber(String text, double value) {
+  final matches = _numberToken.allMatches(text).where((m) =>
+      double.tryParse(m.group(2)!.replaceAll(',', '')) == value).toList();
+  if (matches.length != 1) return false;
+  final hit = matches.single;
+  return !_compound.allMatches(text).any((span) =>
+      hit.start < span.end && hit.end > span.start);
+}
 
 class _Figure {
   /// Numeric value, e.g. 10700 for "Tk10,700".
@@ -257,6 +274,7 @@ List<NumericClozeQuestion> buildNumericClozeQuestions(
       final sentence = (fact.original ?? '').trim();
       if (sentence.isEmpty) continue;
       final sentenceEn = _toEnDigits(sentence);
+      if (!_uniqueNumber(sentenceEn, fig.value)) continue;
       // The value text as it appears in the sentence: try the
       // full value first ("$10.15 billion"), then the bare
       // token ("10,700" inside "Tk10,700 crore" — the value
@@ -284,6 +302,12 @@ List<NumericClozeQuestion> buildNumericClozeQuestions(
             : fig.token;
       } else {
         continue; // figure appears twice — answer would leak
+      }
+      // Reject a partial match when punctuation or a unit caused
+      // the whole-value search to pick a different number.
+      if (_numberToken.allMatches(_toEnDigits(blanked)).any((m) =>
+          double.tryParse(m.group(2)!.replaceAll(',', '')) == fig.value)) {
+        continue;
       }
       if (!seenQuestions.add(normalizeQuizOption(blanked))) continue;
 

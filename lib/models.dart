@@ -7,6 +7,8 @@
 /// the UI says so in Bengali instead of fabricating a value.
 library;
 
+import 'data/study_brief.dart';
+
 /// Returns [v] as a String, or null when [v] is null.
 String? asStr(dynamic v) {
   if (v == null) return null;
@@ -1699,6 +1701,7 @@ class Story {
   final List<RecallCard> recallCards;
   final List<String> keywords;
   final String? detail;
+  final StudyBrief? studyBrief;
   final LearningModule? learningModule;
   final String? imageUrl;
 
@@ -1751,6 +1754,7 @@ class Story {
     this.recallCards = const [],
     this.keywords = const [],
     this.detail,
+    this.studyBrief,
     this.learningModule,
     this.imageUrl,
     this.timeline = const [],
@@ -1799,6 +1803,7 @@ class Story {
       keywords: parseStringList(json['keywords']) ?? const [],
       detail: asStr(json['detail']),
       imageUrl: asStr(json['image_url']),
+      studyBrief: StudyBrief.parse(json['study_brief']),
       learningModule: json['learning_module'] is Map<String, dynamic>
           ? LearningModule.fromJson(
               json['learning_module'] as Map<String, dynamic>)
