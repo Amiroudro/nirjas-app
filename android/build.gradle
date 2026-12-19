@@ -1,0 +1,64 @@
+buildscript {
+    ext.kotlin_version = '2.1.0'
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.9.2'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+    }
+}
+
+allprojects {
+    repositories {
+        // Vendored artifacts for flutter_local_notifications 19.5.0
+        // (androidx.media + desugar) so release builds do not depend
+        // on Google Maven being reachable from this machine.
+        maven { url = uri("${rootProject.projectDir}/local-maven") }
+        google()
+        mavenCentral()
+    }
+    // The notification plugin's buildscript asks for AGP 8.6.0 and
+    // older core/gson; force the versions this project already uses
+    // and has cached (AGP 8.9.2 is the app plugin version).
+    buildscript {
+        repositories {
+            maven { url = uri("${rootProject.projectDir}/local-maven") }
+        }
+    }
+    buildscript.configurations.classpath {
+        resolutionStrategy {
+            force 'com.android.tools.build:gradle:8.9.2'
+        }
+    }
+    configurations.all {
+        resolutionStrategy {
+            force 'com.android.tools.build:gradle:8.9.2'
+            force 'androidx.core:core:1.13.1'
+            force 'com.google.code.gson:gson:2.11.0'
+            force 'org.jetbrains.kotlin:kotlin-stdlib:2.1.0'
+            force 'org.jetbrains.kotlin:kotlin-stdlib-common:2.1.0'
+        }
+    }
+    // flutter_local_notifications 19.5.0 declares compileSdk 35, but
+    // this machine only has Android SDK 36 (the app's compileSdk).
+    afterEvaluate { project ->
+        if (project.plugins.hasPlugin('com.android.library')) {
+            project.android.compileSdk = 36
+        }
+    }
+}
+
+rootProject.buildDir = '../build'
+subprojects {
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+}
+subprojects {
+    project.evaluationDependsOn(':app')
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
+}

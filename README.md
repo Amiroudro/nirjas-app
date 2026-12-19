@@ -1,75 +1,66 @@
-# Nirjas Android
+# Nirjas App — current working app (handover 2026-12-19)
 
-A Bangla-first editorial intelligence and exam-preparation app for Bangladesh.
+This is the **real, working** Nirjas Flutter app, pushed 2026-12-19 at Rudro's
+explicit order so GPT Codex (or any collaborator) can work with it completely.
+It replaces/coexists with earlier experimental code in this repo; where they
+conflict, **this tree is the truth**.
 
-The **দৈনিক সংস্করণ** card opens a live bilingual reader. The [engine](https://github.com/Amiroudro/nirjas-engine) prepares a mobile edition from approved published material. Android reads the [delivery channel](https://raw.githubusercontent.com/Amiroudro/nirjas-engine/delivery/latest.json) over HTTPS. It does not scrape newspapers.
+Companion repos:
+- Engine: `Amiroudro/nirjas-engine` (daily edition engine, gate 16/16)
+- Live editions + APK releases: `Amiroudro/nirjas-editions`
+  (Pages: https://amiroudro.github.io/nirjas-editions/editions/index.json)
 
-See the [0.2.0 upgrade report and publisher results](https://github.com/Amiroudro/nirjas-engine/blob/main/UPGRADE_REPORT.md) and [delivery instructions](https://github.com/Amiroudro/nirjas-engine/blob/main/docs/DAILY.md).
+## Current state
+- **v1.7.1, arm64 versionCode 4022**, package `com.nirjas.app`, ~26 MB APK
+  (hard limit <30 MB). Release APKs live in `nirjas-editions` GitHub Releases.
+- Bengali-first daily newspaper study app for BCS/Bank exam preparation.
+  News detail content in Bengali by default; English only for settings and
+  feature names/app chrome. Headings Bengali always.
+- No login, no account system. Flow: Splash → Onboarding → Goal Pick → Home.
+- Dynamic UI Engine (`lib/ui_engine/`): schema/registry/renderer, Style
+  Engine, Design Profiles, Visual Builder (FULL Home/Practice/Exam Desk,
+  LIMITED Vocab/English/Remember/Knowledge/Profile — never display a screen
+  as customizable if not implemented). Remember Knowledge Mosaic is default;
+  Classic Cards preserved.
+- Tests: 1180 pass / 151 skip / 78 fail (78 are pre-existing stale-fixture/
+  golden failures, proven unchanged across baselines — never claim all pass).
+  `flutter analyze lib` clean. Zero new dependencies across recent phases;
+  keep it that way (minimal deps: shared_preferences, url_launcher,
+  path_provider, flutter_local_notifications; HTTP via dart:io).
+- Docs: `docs/p2-design-profiles/`, `docs/p3-visual-builder/`,
+  `ADOPT-2026-12-19.md`, `BUILD_NOTES.md`.
 
-## Using the daily reader
+## Build
+- Flutter SDK (production machine): `~/tools/flutter/bin/flutter`,
+  `JAVA_HOME=~/tools/jdk17`, `GRADLE_USER_HOME=~/.gradle`.
+- Build arm64 release APK; report size; must stay <30 MB.
+- **Signing keystore is NOT in this repo and must never be:** release keystore
+  + `keystore.properties` are held off-repo by Rudro/Trisha. Certificate
+  identity (CN/O=Sarangsho Plus) must not be renamed — a new cert breaks
+  updates for installed users. Without the keystore you can build debug/
+  unsigned builds only; release signing happens on the production machine.
+- Binary assets excluded from this push (push_files is UTF-8 only): fonts in
+  `assets/fonts/`, brand image, launcher mipmaps, `gradle-wrapper.jar`
+  (regenerate with `flutter create`/gradle wrapper), bundled edition JSON in
+  `assets/editions/` (live truth is `nirjas-editions`; bundle is a snapshot).
+  Ask Rudro/Trisha for the asset bundle if you need a pixel-identical build.
 
-1. Open **দৈনিক সংস্করণ** from Home. The card shows the date and marks offline content.
-2. Switch between বাংলা and English. News shows the original sources and any comparison signals. Single-source stories have no independent match.
-3. Use Words for definitions and examples. Quiz gives four choices, an explanation and a score. Restart clears the current answers.
-4. Use Refresh to check for a newer edition. The reader also refreshes at entry and on resume after 15 minutes. It checks the digest, publication status, structure and date before replacing the local copy. If offline, it falls back to the newest valid cached or bundled edition.
-
-## Verified Android build
-
-[Signed 0.2.0 APK archive](https://github.com/Amiroudro/nirjas-app/actions/runs/50340367678/artifacts/17246681519) · [Build and verification](https://github.com/Amiroudro/nirjas-app/actions/runs/50340367678) · [Source](https://github.com/Amiroudro/nirjas-app/tree/76dc3fc1810d4f6fabd914b83a7eee62a0082e01)
-
-Sign in to GitHub and extract the ZIP. GitHub lists the artifact expiry as 17 January 2027. The APK inside has SHA-256 `42647504e558663ae7a8af6923a5a803e1e8cfd31e2db445fc0a1b60573f9c24`. The normal Direct APK Release workflow remains manual. This build has no Play Store rollout.
-
-## Product experience
-
-Nirjas helps readers move from a reported event to understanding, context, and exam practice.
-
-The app combines the daily reader with prototype screens for these tasks.
-- First-run goals and topic interests
-- Today briefing, Learn hub, feed, archive, edition and article reading
-- Three-depth summaries, timelines, publication perspectives, sources
-- Bangladesh and world affairs, topic detail, knowledge graph and data explorer
-- Vocabulary, practice setup, question session, answer feedback and result shell
-- Written practice, revision deck and study planning
-- Search, saved items, notifications and profile
-- Reading preferences, downloads, settings, help, about and feedback
-
-This is an expanding screen inventory, not a required count. A route is added only when it represents a distinct user task or a necessary state. Related content should remain in a focused detail section when that is clearer than another page.
-
-## Technical direction
-
-- Kotlin + Jetpack Compose
-- Material 3 and Navigation Compose
-- Kotlin 2.0.21, Android Gradle Plugin 8.7.3, Gradle 8.9, JDK 17
-- Semantic light/dark theme tokens in NirjasTheme.kt
-- Unit and Compose instrumentation test dependencies
-- GitHub Actions build, unit-test and emulator smoke-test workflow
-
-Open the project in Android Studio, allow Gradle sync and run the app configuration on a device or emulator. The Gradle Wrapper is committed and the GitHub Actions workflow uses it. The routine pull-request workflow runs JVM tests, compiles the Android instrumentation test APK, and assembles debug and unsigned release APKs. The [API 28 emulator run](https://github.com/Amiroudro/nirjas-app/actions/runs/50338572122) used KVM acceleration and passed all 47 instrumentation tests.
-
-## Design principles
-
-- Bengali-first typography with readable line-height choices; font fallback, enlarged text and device rendering still require a hardware accessibility pass.
-- A restrained ink / warm-paper / deep-teal palette; no generic gradient-heavy dashboard.
-- Strong editorial hierarchy: headlines, metadata, evidence, context and learning actions remain distinct.
-- Reading surfaces prioritize line length, contrast, spacing and adjustable text size.
-- Charts show units, periods, source and whether values are preliminary or revised.
-- Never display invented progress, source comparisons, ratings or learning analytics.
-- Every interactive control must work or be visibly disabled with a clear reason.
-- Respect system font scaling, reduced motion, TalkBack semantics and 48dp touch targets.
-
-## Product and UX documentation
-
-- [Product brief](PRODUCT.md)
-- [Design system](DESIGN.md)
-- [Screen architecture](docs/SCREEN_ARCHITECTURE.md)
-- [UX state contract](docs/UX_STATES.md)
-
-## Current limitations
-
-The daily reader is connected. Other screens still include labelled samples. Account sync, push notifications, live knowledge-graph data and production analytics remain outside this release. Several settings are saved locally. Physical-device visual and accessibility checks remain outstanding.
-
-## Related projects and guidance
-
-- Editorial engine: [Amiroudro/nirjas-engine](https://github.com/Amiroudro/nirjas-engine)
-- [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)
-- [Impeccable](https://github.com/pbakaus/impeccable)
+## Rules
+- Zero regression: default profile = current UI. Appearance ≠ actions
+  (stable IDs + action bindings). Live updates, no restart. Versioned/
+  validated persistence with fallback.
+- Editorial identity: distinctive newspaper-learning product — never a
+  generic Flutter template / AI SaaS dashboard look. Readability, performance,
+  accessibility never sacrificed for a screenshot. Real phone screenshots
+  govern over golden tests.
+- Adaptive layouts size to content; no ellipsis on essential content.
+  Headwords Title Case in display, lowercase in data.
+- Never invent facts/numbers/statistics in app content. Remember
+  visualizations only when data supports them; percentage semantics strict
+  (share-of-total = donut, growth = indicator, never label growth as share).
+- **Publishing automation:** GitHub workflows in this repo are DISABLED and
+  must stay disabled unless Rudro explicitly says otherwise. Never distribute
+  a build with package `com.nirjas.app` signed by a different certificate —
+  installing over the real app fails signature checks and uninstall-first
+  destroys user progress.
+- Free-only: no paid APIs/hosting. No proprietary fonts.

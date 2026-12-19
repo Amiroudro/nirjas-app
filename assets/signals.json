@@ -1,0 +1,596 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-26T20:39:22",
+  "latest_date": "2026-11-26",
+  "window": {
+    "latest_date": "2026-11-26",
+    "baseline_dates": [
+      "2026-11-14",
+      "2026-11-15",
+      "2026-11-16",
+      "2026-11-18",
+      "2026-11-19",
+      "2026-11-20",
+      "2026-11-25"
+    ],
+    "baseline_run_days": 7,
+    "note": "Baseline is the previous 7 run dates with an articles file, not calendar days — runs are not daily."
+  },
+  "method": {
+    "topics": {
+      "US tariffs": [
+        "tariff"
+      ],
+      "Garment minimum wage": [
+        "minimum wage",
+        "garment wage",
+        "wage board",
+        "rmg wage",
+        "garment worker",
+        "wage hike",
+        "wage rise",
+        "wage increase",
+        "wage set",
+        "wage decision",
+        "wage announcement",
+        "wage talks",
+        "proposed wage",
+        "rmg",
+        "garment"
+      ],
+      "COP31 climate summit": [
+        "cop31",
+        "cop 31"
+      ],
+      "LDC graduation": [
+        "ldc graduation",
+        "ldc",
+        "least developed countr"
+      ],
+      "ADP implementation": [
+        "adp implementation",
+        "adp"
+      ],
+      "Rooppur nuclear plant": [
+        "rooppur"
+      ],
+      "GDP growth": [
+        "gdp growth",
+        "gdp"
+      ],
+      "Awami League & Hasina": [
+        "awami league",
+        "hasina"
+      ],
+      "Bangladesh Bank & banking": [
+        "bangladesh bank",
+        "central bank",
+        "reserve heist"
+      ],
+      "Remittance": [
+        "remittance"
+      ],
+      "Ganges water treaty": [
+        "ganges"
+      ],
+      "BCS exams & PSC": [
+        "51st bcs",
+        "psc",
+        "bcs exam",
+        "bcs preliminary"
+      ],
+      "Stock market": [
+        "stock market",
+        "stock exchange",
+        "dse",
+        "share market",
+        "stocks surge"
+      ],
+      "Energy & power": [
+        "power grid",
+        "electricity",
+        "power plant",
+        "energy"
+      ]
+    },
+    "entities": [
+      "Bangladesh Bank",
+      "IMF",
+      "World Bank",
+      "USTR",
+      "Wage Board",
+      "Election Commission",
+      "Supreme Court",
+      "Public Service Commission"
+    ],
+    "thresholds": {
+      "sudden_emergence": {
+        "min_articles": 5,
+        "min_sources": 3,
+        "max_baseline_per_day": 1.0,
+        "min_ratio_vs_baseline": 5.0
+      },
+      "coverage_surge": {
+        "min_articles": 8,
+        "min_sources": 4,
+        "min_ratio_vs_baseline": 2.0,
+        "min_increase_over_baseline": 5
+      },
+      "repeated_reference": {
+        "min_articles": 8,
+        "min_sources": 4
+      },
+      "narrow_coverage": {
+        "max_articles": 2,
+        "max_sources": 2
+      },
+      "certain_requires": {
+        "min_articles": 8,
+        "min_sources": 4
+      }
+    },
+    "inputs": {
+      "articles_files_read": 20,
+      "latest_articles": 355,
+      "baseline_articles": 2435,
+      "published_stories_latest": 14
+    }
+  },
+  "signals": [
+    {
+      "id": "SIG-01",
+      "type": "sudden_emergence",
+      "topic": "US tariffs",
+      "title": "US tariffs suddenly in the news",
+      "rule": "A topic with almost no coverage suddenly appears across many independent sources in one day.",
+      "numbers": {
+        "article_count": 19,
+        "source_count": 8,
+        "baseline_per_day": 0.29,
+        "baseline_total": 2,
+        "window": "24 hours (2026-11-26)",
+        "ratio_vs_baseline": 66.5
+      },
+      "dates": {
+        "latest_date": "2026-11-26",
+        "baseline_start": "2026-11-14",
+        "baseline_end": "2026-11-25",
+        "baseline_run_days": 7
+      },
+      "evidence": [
+        {
+          "article_id": "2026-11-26#22",
+          "title": "Trump unveils new tariffs over excess industrial capacity, undeterred by midterms defeat",
+          "source": "The Business Standard",
+          "url": "https://www.tbsnews.net/worldbiz/usa/trump-unveils-new-tariffs-over-excess-industrial-capacity-undeterred-midterms-defeat"
+        },
+        {
+          "article_id": "2026-11-26#28",
+          "title": "EU says 'strongly' rejects premise of new US tariffs",
+          "source": "The Business Standard",
+          "url": "https://www.tbsnews.net/world/eu-says-strongly-rejects-premise-new-us-tariffs-1614166"
+        },
+        {
+          "article_id": "2026-11-26#33",
+          "title": "Trump proposes new tariffs on 14 trading partners to fight excess factory capacity",
+          "source": "The Business Standard",
+          "url": "https://www.tbsnews.net/world/trump-proposes-new-tariffs-14-trading-partners-1614031"
+        },
+        {
+          "article_id": "2026-11-26#43",
+          "title": "US unveils proposed tariffs on major partners, including EU and China",
+          "source": "Dhaka Tribune",
+          "url": "https://www.dhakatribune.com/world/north-america/425757/us-unveils-proposed-tariffs-on-major-partners"
+        },
+        {
+          "article_id": "2026-11-26#59",
+          "title": "US proposes up to 20pc new tariffs on 14 major trading partners, including Bangladesh, China, India",
+          "source": "Prothom Alo English",
+          "url": "https://en.prothomalo.com/business/local/ffog42c7y5"
+        },
+        {
+          "article_id": "2026-11-26#72",
+          "title": "Bangladesh may face fresh US tariffs as USTR moves to impose new duties - The Business Standard",
+          "source": "The Business Standard",
+          "url": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxNLWJXVGNNS3ZyZEs0SXloTnBtY282UFJvTmhiMEZEemlRbHZZMjk1ekNGMW5za3hhZ0g1RWpmNTVjMWFpSnVZVWIydnY0d2lwZDVxRVA1RWNxNllkbGxoNjlab2pla0lDZ1JWOXJTelFQZV9YM09la2FYWGFuSEd5X3c4bWZfLU5xeXBvVU4tMkR0V1RFd3loQmpvR2ZNVTl0RjFETFVSR04?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#76",
+          "title": "US proposes 18% new tariffs on Bangladeshi goods over trade practices - The Business Standard",
+          "source": "The Business Standard",
+          "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxNemkweHY2UVpnX3BSRVdNQnIwRUtZZlZKLUprUkJ4dzJaeXpadVNZT3BwOFI0bzVNcVJnNDU2OU0wTmg2d0MxV3FGY2RhTXRRZ1JGdHhFQlNOSFhadDJhZmFtaTMwbzJ0dTVGRWlheXp5Y0JMdk9McFhveWt2VUNPeHBKU1czLVRrYUxVUjZ1QVh5RDQxWjFlVFI3QVBoekRT?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#99",
+          "title": "Why is US proposing new tariffs on Bangladesh? - The Business Standard",
+          "source": "The Business Standard",
+          "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPZnhxenI1d0pkczZqVFR1WlZrZkpjYmM3Y1JocS1tWXN5aUJQWjZDZEhvLThXNjhUVVE4YUNFTzVPWk90V1FHSlJfNnZGQ0F2Vk1zRWtrdVQ5T1dycDNzSVlMRXREUFJ3VnkwaDBTODJBMTJKLVN4ZTdHNlRpbUVYOWZCR0dma2dN?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#100",
+          "title": "US proposes up to 18pc tariff on Bangladesh in capacity probe - New Age BD",
+          "source": "New Age BD",
+          "url": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxNcmFLQzBrU2lxRmRWRTVRYWlmZWpmNXRlaTI1QnZ3XzZTMm91VUVKZk5OcnRGVFp4Q3pIT2h2YjlKTEVtQzN2QXBqM2ltSFNLb2tGSy0waTczTWktQzNocEZSdm13R291Ujh6STNOMGw4X2NhWFdEUlh5OHFncWx5eFRjOENJWjZHNFdWWlpEMUxYZlREYTh1RUlPWWtndUhxYUgtTmpVcW1Idw?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#103",
+          "title": "Fresh US tariff for Bangladesh, 13 other countries - The Daily Star",
+          "source": "The Daily Star",
+          "url": "https://news.google.com/rss/articles/CBMipgFBVV95cUxNMU1XeG95MXVUVVNQTTZxMUJBTVhIRUp2d09EVnczck1OSmFZb1RUUFJsYjN4cENmQU92MVFEZkRMTVRQOUdiQkRUVTN2WnFKX2RjeC1taml0QmRUUGk0R1dLY3RMcEw4cm0yNGtXcGNjUWE4MUI1cDZSWGpKZVRzOXZVTkpkZUhPdG95LUJuUy1Rdm5LZWNTRkhEX1ZTRHpwQ2lmZ25R?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#108",
+          "title": "Bangladesh among 14 economies facing fresh US tariff proposals - New Age BD",
+          "source": "New Age BD",
+          "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxOQXJqMjJ6ZkwzN1haVVM1MXkyaEVVdnlPTTk0WUUyNkRFelVSbUx0bmwwRW4xbzdOYUh6MHNvUFRpYkFncTlON0R5SmdmN1BhcExUaGtmOUFaYllHQ1UyRl9ROXk0cHpTWkp5a29XVDF4Nm1jVHBodVhvQU1LeVVPZHQyMjBBemVvQVRYNXNndWZxb3ljU0E4LUxGUHIzZkxscTg1cnBMcHA4Qi1ZbFd2bnZBYVo?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#114",
+          "title": "US proposes tariffs of up to 18% on Bangladesh’s goods - The Daily Star",
+          "source": "The Daily Star",
+          "url": "https://news.google.com/rss/articles/CBMilgFBVV95cUxNR1p4TjdNMDJQSHBJdXc4aHF1dFhFRWF3TXdabFBWTkY4Mko3Q3ozX295Ti1aYWRUTUZJUXo5aS11SjBKWmRBZUdaRjd5X082aDY1MC02VzVlcFpKQ0hTa1UySGpKYmU1SExKQXZ5MFRmYVU5QjhHdTRSUzhKTldHcWxUSldDUTdscnY2eWR2UWp1Mm5lcWc?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#118",
+          "title": "Bangladesh among 14 economies facing fresh US tariffs - Daily Sun",
+          "source": "Daily Sun",
+          "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE5sQjVVRnRuaUVqWGMwUUxZNFhSNGMwMWZQMldCVVllT2dWTzUtX0VJVjVJaTVXME9NendoZTBJY0ZkZF91VmxXT2NDZ1RtM2FTMW1r?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#130",
+          "title": "Bangladesh among 16 countries facing fresh US tariffs - https://dailyasianage.com/",
+          "source": "https://dailyasianage.com/",
+          "url": "https://news.google.com/rss/articles/CBMilgFBVV95cUxOQXFrdVlSMTh5YkpMUERlZEE5aFdXcHUtOFVtZEp5VEVJZHg0SUFXWmpzVjMwQ2lzZjF5Zmc4TTdiZ1NYZThsRjdIbjg4Mm0wU2FnbWd2NGtvY1cyS2pseGNSVWU0cloxT1JwcmhXLTNuZlRENWpkUGJMZE5WbHRYcGh4THREUHlnX0xLa0V6M1V2T19IREE?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#132",
+          "title": "Bangladesh among 14 economies facing fresh US tariffs - Dhaka Tribune",
+          "source": "Dhaka Tribune",
+          "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxObTZzWHgxYzFNN2U2MVVkUkl2bU1GTkRqbkVZYnN3bVhBanpyNG9oVXFGNVZpNDdELW0zbTExOXE3TDB2aEp5aWJIYmROZUN0bThqejlHdzFTbF9BNGg3SV9NbVRyZ0d0U1BJVzZjYXJXYnl0RzBqWU1hV3MwN3NaRkVQRHBIbUZPZktSejRReUU0YXVsbDBDVlduOGE1TnNzRFZmTjZ1dlpyWUVQY3VwQ1ZxUdIBuAFBVV95cUxNQ1hTNm1DaFhBRDlDMWp3MDNmVU01SlFOTWpycWMxc053MndjNlFDWFZiY2g5OW96YWZZYnU0UTJtaEEyV01RcEsxTHNxZU4wb2pZcmFCRlVUN2pKQi1wNVdJNjQ0Y0U5U2I2clFDdlZWYl9yeElRRi1CUUs4SVR4bk1Ra0dkU3k1blc3UU9nbFB5dS14ZTlNcGxQRGFuLUptYk9JSkk1VWhseDduRWN6UHdlUUt6N1VH?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#137",
+          "title": "Trump imposes tariffs on 14 countries, including Bangladesh. - The Business Standard",
+          "source": "The Business Standard",
+          "url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPR0NzbGwyQTQ1Rl9KcVlGMGpPYUhaS0lTTHFJeUFYODQwLU9TdlFHTnB6YTBDbElxZ2p6SlN6QUd5R25Rc3R2M2RQVTNrX2k3dlZJUVNfYXh1Uk9VZ1YwNUxZekdyQnZ0ck0wNENpWHJYdnNHZWhGd0p3QUpvUmFuS2VFam9Zd0djRGFmMms5OGZLUEY1Zjc4VWcybld5UTltbl9R?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#141",
+          "title": "US may impose new tariffs on 16 major trading partners, including Bangladesh - Prothom Alo English",
+          "source": "Prothom Alo English",
+          "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE5oZzZ3YzNZVGhZZFZ0d3ZJTlliYWQxd2U4Q2tHaFhEQmVLb1ljQXM5c2RHQmowV2NVWXo4cjZjWGZkZzNudjJqYVA3c3NHaTJmNjU2cVJQTG95YlU1QUNlbtIBbkFVX3lxTFBQZXpKeWVMeFhBQmNmVXJwOWc4LTZUbTZRSW00bjBFMzdRVmVjam5MQ2t6SEx2N2lndWZBQjd1N2djenI3RW8teEdxUWl5eExlQUV0SXFJbXZXRGticHRIQW5mS0FScld1ZU1aUkdR?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#166",
+          "title": "Bangladesh among 14 economies facing proposed US tariffs - Bangladesh Post",
+          "source": "Bangladesh Post",
+          "url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxOTFhPNHdfNm1VVVJsV3U2R3FFd1l1dWZ5Nl9rc2I4QkdWOERJdUlSZ1NlR25RWXFyeHE0SkdnYW9oSVMxampCenVpNmVXZ2dRY3MtUHZBZUFNaGswUmhYeG1JNmZzU2NoMTVpbTh2cW9SRVdMVW5OQUN1cGtWTF8taloyUmRtVkpmNGNGMGdyS3BuRVd3Mkd5MkFOUTc?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#310",
+          "title": "US prepares new tariffs on China, EU and 14 other economies - The Business Standard",
+          "source": "The Business Standard",
+          "url": "https://news.google.com/rss/articles/CBMiogFBVV95cUxOSzRvWVg5c3dfNFFxcFBjMUZ4S19Vdm1NZHZHX3U2QWRTZE9UTk1xbVdDdWVkRk9pb290SExMWUxQZ0FzcWRydjVMWXZtUWJ6WEJCeEZjNTlIM1M2Q0l5bWszUzhvejRPTlJGdm5ZNTJ3aXR4SEFsT1hkNWtHRW5YWk5QMGdIV3gyTDg1eWRVajM0OVFwWS1RcERibG1zRzBQdlE?oc=5"
+        }
+      ],
+      "story_links": [
+        {
+          "edition_date": "2026-11-26",
+          "story_id": "CA03",
+          "headline": "US unveils proposed tariffs on major partners, including EU and China"
+        },
+        {
+          "edition_date": "2026-11-26",
+          "story_id": "CA15",
+          "headline": "Trump unveils new tariffs over excess industrial capacity, undeterred by midterms defeat"
+        }
+      ],
+      "certainty": "certain",
+      "why": "19 articles from 8 independent sources in 24 hours (2026-11-26), up from 0.3 per day."
+    },
+    {
+      "id": "SIG-02",
+      "type": "repeated_reference",
+      "topic": "Bangladesh Bank",
+      "title": "Bangladesh Bank mentioned again and again",
+      "rule": "The same institution or document is referred to across many articles from independent sources in one day.",
+      "numbers": {
+        "article_count": 16,
+        "source_count": 9,
+        "baseline_per_day": null,
+        "baseline_total": null,
+        "window": "24 hours (2026-11-26)",
+        "ratio_vs_baseline": null
+      },
+      "dates": {
+        "latest_date": "2026-11-26",
+        "baseline_start": "2026-11-14",
+        "baseline_end": "2026-11-25",
+        "baseline_run_days": 7
+      },
+      "evidence": [
+        {
+          "article_id": "2026-11-26#10",
+          "title": "Bangladesh Bank cancels approval for four-day Padma Bank service suspension",
+          "source": "The Business Standard",
+          "url": "https://www.tbsnews.net/economy/banking/bangladesh-bank-cancels-approval-four-day-padma-bank-service-suspension-1614106"
+        },
+        {
+          "article_id": "2026-11-26#11",
+          "title": "Bangladesh Bank reserve heist probe report deferred for 100th time",
+          "source": "The Business Standard",
+          "url": "https://www.tbsnews.net/bangladesh/bangladesh-bank-reserve-heist-probe-report-deferred-100th-time-1613416"
+        },
+        {
+          "article_id": "2026-11-26#139",
+          "title": "Bangladesh Bank expands dollar swap use as LC payment pressure lifts FX demand - Traders Union",
+          "source": "Traders Union",
+          "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxPZ1lOcGxja0FlZmtCSVA3ZXFfT2NCMnJDVmxzZTlyTnVlVFVjOE8tTFlsY05uTWoxN2piQmFvVUVCNzNpNGZuOXBZNFJGVUJwdkZNY183T1MyRENYLVZFTXFHMDlVTm5va1lzelpEOFRtYmdxV09MalliMC04Rl9EVE9JYm1qaW1ZNXZ3My1jREdDdW1mYnRr?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#181",
+          "title": "Bangladesh Bank clarifies cash assistance for fabric toy, tent exports - The Business Standard",
+          "source": "The Business Standard",
+          "url": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxNbVR1dXE0UnhoTGVNTWVNTHFieV8yVlpfenFzRlpNXzhGN182WHQzLXFWNFNRZDZpOHNVYm52WmF5bXNibGxrbWwtWmJLVklwVVhKVTJyVU1YRXpfejNFaUxVcWlWdWJZSDh4c3VqcUwwa3B2TjctQTNFNVVWcTR1NkppUDlwUGpfRHVSUkwyeFNocnU5eV9SdnJrRlRJMDlPaUlycG9jeXg?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#221",
+          "title": "Bangladesh Bank cancels approval for four-day Padma Bank service suspension - The Business Standard",
+          "source": "The Business Standard",
+          "url": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxObFp5SmREOE1keVBWSXQwdnMzOWpXTDJyZ2hWNzZrWDNTaTFIN3NpUkd0Wl9IejZDZTBCT09kaHNTWkl4aVhHQlEybk80b3BrUDcySFlZbkZodlQ1SGR2RWtEd1VMOTNyQnRoZ0lPQ2FNTjdQWUdEWWJJS1JNTzlNN2x0Y0tBT2hycG80TllNM3ZJTkgzenJBNWRsN2hyWk5GQXFqRTFyWlptMi1CMThWQ2JqUGUyazhrQi00?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#222",
+          "title": "Bangladesh Bank reserve heist case probe report deferred for 100th time - New Age BD",
+          "source": "New Age BD",
+          "url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxNbzRmR2ItQWVVSVNrVWltbzBJTDI1elpaUlVTS0hrN2pCRXNSUmp5WmJ4QmZyVWdvVzNNT1YwN1ZKTnJYMlBVbGI5RU1DbmU2a3psUUZPYVc1VmlCQ0NoOFpxSUdyalpxNF9jU2hLUWlWbzRUbWtHWDRLR3FCeVV4YmFnVnpKVjRVZHg5Z2JPU0U2eEtCUDc2c05hLUxOOHBlN2JRU0ZISFpDUk5YTWpRT0RXeTJsY1U?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#224",
+          "title": "Bangladesh Bank steps up efforts to boost foreign exchange reserves - TheReport.live",
+          "source": "TheReport.live",
+          "url": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxNajB2ZGdLbFZTSGR3WFNhdU13VFlQdl9MMnVZM1d4ckVHOWJmOFVNVEFmWXF6RC1WY1YtS2RrR3QxRXREWWFkRGoxMTc3YmZYSDNXZzdiWFI2TnI4Nno4Vm5MaVdhV0ZNRHJEY1hKbnEwUEQta1drYVg4NkhjdXM4VERESkJNOUFXRDYxOU5kamhtcTRvRjk4YzQ2eTJBU0thNEstX2xZcVI?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#226",
+          "title": "What is Bangladesh Bank doing to stabilise the Dollar market? - The Business Standard",
+          "source": "The Business Standard",
+          "url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxNRTVwLWtibUREbkZPalZuYmFOLS1vbzA3djdHLUZpV1FqSUZjcTRTS1RLTzVua0lRYmpaSnU2V19IR0JsdjN5TjRpWHhxNVJZVUNJeFg2MkQ3STRybTRMVGtxMm9TQ1lCMklFbTk1RkpnenJLQ2gwV1RSV1dTbl9kUWVFUXkxa3BYbVVkM0Fyc0dOMjdOeTdPSkxfNDE?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#231",
+          "title": "Bangladesh Bank reserve heist probe report deferred for 100th time - The Business Standard",
+          "source": "The Business Standard",
+          "url": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxPc0hmU09Nb0VLaldhc2sybS13bFRFa3JkTzdXU3Jwb1pUQk9HNHctQkNJdUw1NjRBX3FaSzFNNTNNV1d3RDV0aVFiZWNYckQ3MWVuU3BLeEVtLWo1amhBV1RPTXkyRU5RRnpxNUJtM19aYnRURmotUXBoTjlDY0RGWXgyQThNdVVUZ3ZWaXpmeVd1WmZXTHY3bS1XMXZHQnFXbHBuYkF0VUo?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#238",
+          "title": "Bangladesh Bank to Issue Tk 32,000 Crore Sukuk in FY27 - Daily Voice Of Asia",
+          "source": "Daily Voice Of Asia",
+          "url": "https://news.google.com/rss/articles/CBMikAFBVV95cUxON21fQ1lfdDdyM2ZfOWVpM3NyU3p3MVk3bnYyc0lKSTRtR3dJNVk2d2tMVkcySlBIUDE4eE1RX3hsekNLTDZudGtfREFEUGZoT19Rc3VoZExGcWowSF9VNVl5LXNtQ1R4Y2dwNllqOXk2bjRDcVpBbllCam1UWWJyZE1HVzJ1VlF6cTdqRzNYbXA?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#240",
+          "title": "Bangladesh Bank moves to curb dollar rate spikes in import LC payments - Traders Union",
+          "source": "Traders Union",
+          "url": "https://news.google.com/rss/articles/CBMimAFBVV95cUxPSXR4RmZ4TEpKMkxrVmV4aHByTXNMWnZVUFBZdzZNR1FidVhJa2NXY2FIZkZRWnJ6QmdrWDlCVUdhUFhHUjhQVVNibHk1c3RhX1ZjMnNiYVJDOTlJb19hQ2pVYWZ4Z0NEaDl5VWZkRU8xc0FQTEhjN05NdEZ0VDZSWmtjR1pCbFZEcW92MFpOd1VPejhIRUdhbg?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#242",
+          "title": "Bangladesh Bank targets default loan reduction under four-year banking reform programme - Traders Union",
+          "source": "Traders Union",
+          "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxQdDhoMTNtOFpzTGtZME01OFZKUE9MRUwxM2JNUjQzLUh6ZkY3aE54YzNWcG9iNUdLamtBbk9lVkozWWFvWTBJQ3NuVXdXQTBTUm5QdVdra1U3T090cUprQ3MtbE5kTUFHbGdNajUzTUd2WlBmT09iMFBUMWFIYmlxNW51VXY2QUs4OTl5WDJONHVrRzBtN0NJ?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#243",
+          "title": "Bangladesh Bank outlines integrated reform measures to stabilise banks - The Daily Star",
+          "source": "The Daily Star",
+          "url": "https://news.google.com/rss/articles/CBMiugFBVV95cUxPWnRZTmgzYkZlQ1VmWDA5Qjd0NUJzcS15ejkwSjhMQ1JReVBNQ0d1V1pOLVNNVldyZldKcU5UYklXMjUydEpHOE1VUk5DZUUtVXRkYmk5YURoRnZTQkJQbW96cVluY1FyRmxyY2E4ZUxsd3JsbXktRllEblpaS3NhN0ZWSWNNYlUzSVl2NnBWR0xCVHV2bWVzMUxydlB2NVlDQndwSFRSLUdRZEpwdU5JVmphdFBvMk5Uenc?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#260",
+          "title": "Bangladesh Bank Implements Comprehensive Reform Initiatives to Restore Stability and Public Trust in the Banking Sector - https://businessinbangladesh.com.bd/",
+          "source": "https://businessinbangladesh.com.bd/",
+          "url": "https://news.google.com/rss/articles/CBMi7AFBVV95cUxOXzFTMldLcEN1cV9qRmRRanFnVEpLNUFVcGhyVktYMmoxRkhOVlJoWWY0cWJ6Sl9FWmlfTTBaUkJ0SDF1SDRQS2xpZlNFcXFlWnJMRy1fYkc3VnNhdzZfekg4RVFfTUZqR01qVHBKZ2Y4Q01GcEJ2MElhb2UyamFHbUphXzNxWTFLV3lTSTlMd2dhQTdkN0VDZEdhUVMza3I4UlpLcUVTZzl3Qk1IWG9NVU42Qk5PMGlEMktyWmNuQnA2aXNlckVmYVhiX1BRYXdBZm01Q2lCMGpaREJFQ2UzQlRkNkM4SzR3UTQtQQ?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#268",
+          "title": "Bangladesh Bank undertakes four-year reform programme to restore confidence in banking sector - The Financial Express",
+          "source": "The Financial Express",
+          "url": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxNcDBRLXNLak16M3BlQXdhaldwR3ZTTWYzMDAwdzhzRGV3OGdGZVpKc3ktQUlzeE9QVGItMlRwR1JaS1NMV1VEU3htUlBIOGJYVDZKZFdCUzJEbFNKOXZMT09jVkFHQkVhVUNMSDJrQjdyY044VElmYlM5QWdXa0xwWkUxUmpOdkE3WTl3ekNKRGRxWGFiSjFzX2x6S0V1Yl9KSE1IbzF0U0xvb1RsbzY2bXZ1djA2VGU4T1lMUmZWRVk?oc=5"
+        },
+        {
+          "article_id": "2026-11-26#286",
+          "title": "Bangladesh Bank rolls out roadmap to restore public confidence in banks - bdnews24.com",
+          "source": "bdnews24.com",
+          "url": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE5GeFBzc3Q5WTZTRW1HQ2xrSTBpVkE2NGxCYnRsZzFZclRWLWdEaWxhVG5xcnlNeFp4OFI0YzJPaGpnU2tyS0pIM1NmMWQ1STBPUEE?oc=5"
+        }
+      ],
+      "story_links": [
+        {
+          "edition_date": "2026-11-26",
+          "story_id": "CA04",
+          "headline": "Bangladesh Bank reserve heist probe report deferred for 100th time"
+        }
+      ],
+      "certainty": "certain",
+      "why": "Bangladesh Bank is named in 16 articles from 9 independent sources in 24 hours (2026-11-26)."
+    },
+    {
+      "id": "SIG-03",
+      "type": "narrow_coverage",
+      "topic": "Ganges water treaty",
+      "title": "Ganges water treaty: important story, narrow coverage",
+      "rule": "The published edition ran this story, but very few independent sources covered the topic — flagging it as undercoverage to watch, not as proof it matters less.",
+      "numbers": {
+        "article_count": 2,
+        "source_count": 2,
+        "baseline_per_day": 0.86,
+        "baseline_total": 6,
+        "window": "24 hours (2026-11-26)",
+        "ratio_vs_baseline": null
+      },
+      "dates": {
+        "latest_date": "2026-11-26",
+        "baseline_start": "2026-11-14",
+        "baseline_end": "2026-11-25",
+        "baseline_run_days": 7
+      },
+      "evidence": [
+        {
+          "article_id": "2026-11-26#53",
+          "title": "Dhaka seeks water-flow guarantee as Ganges treaty nears expiry",
+          "source": "The Financial Express",
+          "url": "https://today.thefinancialexpress.com.bd/metro-news/dhaka-seeks-water-flow-guarantee-as-ganges-treaty-nears-expiry-1795624476"
+        },
+        {
+          "article_id": "2026-11-26#63",
+          "title": "Dhaka seeks water-flow guarantee as Ganges treaty nears expiry",
+          "source": "Prothom Alo English",
+          "url": "https://en.prothomalo.com/bangladesh/government/9gjq4tmqxf"
+        }
+      ],
+      "story_links": [
+        {
+          "edition_date": "2026-11-26",
+          "story_id": "CA09",
+          "headline": "Dhaka seeks water-flow guarantee as Ganges treaty nears expiry"
+        }
+      ],
+      "certainty": "uncertain",
+      "why": "Only 2 articles from 2 independent sources covered this topic in 24 hours (2026-11-26), yet the 2026-11-26 edition ran it as a story — thin coverage, flagged for watching."
+    },
+    {
+      "id": "SIG-04",
+      "type": "narrow_coverage",
+      "topic": "BCS exams & PSC",
+      "title": "BCS exams & PSC: important story, narrow coverage",
+      "rule": "The published edition ran this story, but very few independent sources covered the topic — flagging it as undercoverage to watch, not as proof it matters less.",
+      "numbers": {
+        "article_count": 1,
+        "source_count": 1,
+        "baseline_per_day": 0.0,
+        "baseline_total": 0,
+        "window": "24 hours (2026-11-26)",
+        "ratio_vs_baseline": null
+      },
+      "dates": {
+        "latest_date": "2026-11-26",
+        "baseline_start": "2026-11-14",
+        "baseline_end": "2026-11-25",
+        "baseline_run_days": 7
+      },
+      "evidence": [
+        {
+          "article_id": "2026-11-26#61",
+          "title": "51st BCS: PSC issues instructions for candidates, including entry to exam halls",
+          "source": "Prothom Alo English",
+          "url": "https://en.prothomalo.com/youth/employment/diouzfh9od"
+        }
+      ],
+      "story_links": [
+        {
+          "edition_date": "2026-11-26",
+          "story_id": "CA12",
+          "headline": "51st BCS: PSC issues instructions for candidates, including entry to exam halls"
+        }
+      ],
+      "certainty": "uncertain",
+      "why": "Only 1 article from 1 independent source covered this topic in 24 hours (2026-11-26), yet the 2026-11-26 edition ran it as a story — thin coverage, flagged for watching."
+    },
+    {
+      "id": "SIG-05",
+      "type": "narrow_coverage",
+      "topic": "GDP growth",
+      "title": "GDP growth: important story, narrow coverage",
+      "rule": "The published edition ran this story, but very few independent sources covered the topic — flagging it as undercoverage to watch, not as proof it matters less.",
+      "numbers": {
+        "article_count": 1,
+        "source_count": 1,
+        "baseline_per_day": 2.14,
+        "baseline_total": 15,
+        "window": "24 hours (2026-11-26)",
+        "ratio_vs_baseline": null
+      },
+      "dates": {
+        "latest_date": "2026-11-26",
+        "baseline_start": "2026-11-14",
+        "baseline_end": "2026-11-25",
+        "baseline_run_days": 7
+      },
+      "evidence": [
+        {
+          "article_id": "2026-11-26#5",
+          "title": "Bangladesh’s GDP growth hits 25-year low of 3.2% amid mounting economic woes",
+          "source": "Nationalheraldindia.Com",
+          "url": "https://www.nationalheraldindia.com/international/bangladeshs-gdp-growth-hits-25-year-low-of-32-per-cent-amid-mounting-economic-woes"
+        }
+      ],
+      "story_links": [
+        {
+          "edition_date": "2026-11-26",
+          "story_id": "CA11",
+          "headline": "Bangladesh's GDP growth hits 25-year low of 3.2% amid mounting economic woes"
+        }
+      ],
+      "certainty": "uncertain",
+      "why": "Only 1 article from 1 independent source covered this topic in 24 hours (2026-11-26), yet the 2026-11-26 edition ran it as a story — thin coverage, flagged for watching."
+    },
+    {
+      "id": "SIG-06",
+      "type": "narrow_coverage",
+      "topic": "Rooppur nuclear plant",
+      "title": "Rooppur nuclear plant: important story, narrow coverage",
+      "rule": "The published edition ran this story, but very few independent sources covered the topic — flagging it as undercoverage to watch, not as proof it matters less.",
+      "numbers": {
+        "article_count": 1,
+        "source_count": 1,
+        "baseline_per_day": 1.29,
+        "baseline_total": 9,
+        "window": "24 hours (2026-11-26)",
+        "ratio_vs_baseline": null
+      },
+      "dates": {
+        "latest_date": "2026-11-26",
+        "baseline_start": "2026-11-14",
+        "baseline_end": "2026-11-25",
+        "baseline_run_days": 7
+      },
+      "evidence": [
+        {
+          "article_id": "2026-11-26#346",
+          "title": "Sparking the grid: Readiness challenges of the operating organisation of Rooppur NPP",
+          "source": "The Business Standard",
+          "url": "https://www.tbsnews.net/thoughts/sparking-grid-readiness-challenges-operating-organisation-rooppur-npp-1613311"
+        }
+      ],
+      "story_links": [
+        {
+          "edition_date": "2026-11-26",
+          "story_id": "CA05",
+          "headline": "Sparking the grid: Readiness challenges of the operating organisation of Rooppur NPP"
+        }
+      ],
+      "certainty": "uncertain",
+      "why": "Only 1 article from 1 independent source covered this topic in 24 hours (2026-11-26), yet the 2026-11-26 edition ran it as a story — thin coverage, flagged for watching."
+    }
+  ],
+  "designed_not_built": [
+    {
+      "type": "officials_language_change",
+      "status": "designed_not_built",
+      "summary": "Detect when officials change their language on a topic (a figure revised, a deadline moved, 'will' softening to 'may').",
+      "needs_archive": "statement_archive.json — dated, attributed statements: speaker, office, exact wording, source, date, topic.",
+      "rule": "Same speaker + same topic, wording shifts on a tracked phrase set in >= 2 statements, both statements quoted as evidence.",
+      "why_not_built": "No statement archive exists yet; without dated statements there is nothing to compare."
+    },
+    {
+      "type": "spread_vs_corroboration",
+      "status": "designed_not_built",
+      "summary": "Flag a claim spreading faster than it is corroborated.",
+      "needs_archive": "claim_tracker.json — each distinct claim recorded once with first-seen date, spread count (articles repeating it) and corroboration count (independent sources confirming it with primary evidence).",
+      "rule": "Spread count >= 5 while corroboration count is 0, sustained over >= 2 run days, with the claim text and the repeating articles as evidence.",
+      "why_not_built": "No claim tracker exists yet; without it a spread count cannot be measured."
+    }
+  ]
+}
