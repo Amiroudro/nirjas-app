@@ -113,6 +113,22 @@ void main() {
             .reports,
         isEmpty);
   });
+  test('valid report survives invalid rows ahead of it; control chars rejected',
+      () {
+    final s = sample(brief: {
+      ...payload,
+      'reports': [
+        {'url': 'http://a.test', 'anchor': 'lead', 'reason': 'figures'},
+        {'url': 'http://b.test', 'anchor': 'lead', 'reason': 'figures'},
+        {'url': 'http://c.test', 'anchor': 'lead', 'reason': 'figures'},
+        {'url': 'https://example.org/r', 'anchor': 'lead', 'reason': 'figures'},
+      ],
+      'lesson': {...(payload['lesson'] as Map), 'publisher': 'Bad\nName'},
+    }).studyBrief!;
+    expect(s.status, 'conflict');
+    expect(s.reports.single.uri.host, 'example.org');
+    expect(s.prompts, isEmpty);
+  });
   testWidgets('old story, duplicate prompts, missed-only retry and reset',
       (t) async {
     await t.pumpWidget(screen(sample()));

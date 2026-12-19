@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/study_brief.dart';
 import '../models.dart';
+import 'app_theme.dart';
 
 /// Local self-assessment, deliberately separate from scored MCQs.
 class StudySession extends StatefulWidget {
@@ -27,8 +28,10 @@ class _StudySessionState extends State<StudySession> {
 
   List<StudyPrompt> _cards() {
     final s = widget.story;
-    final seen = <String>{};
     final lesson = brief?.prompts[widget.lang];
+    final seen = <String>{
+      if (lesson != null) lesson.question.trim().toLowerCase(),
+    };
     return [
       if (lesson != null) lesson,
       for (final item in [
@@ -201,12 +204,17 @@ class _StudySessionState extends State<StudySession> {
     final reports = brief?.reports ?? const <StudyLink>[];
     if (deck.isEmpty && brief == null) return const SizedBox.shrink();
     final colors = Theme.of(context).colorScheme;
+    // Centralized tokens (neobrutalist system), not raw Material
+    // defaults: 2px ink border, learn-surface radius, card padding.
     return Container(
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(top: AppSpacing.blockGap),
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
       decoration: BoxDecoration(
-        border: Border.all(color: colors.outlineVariant),
-        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.borderFor(Theme.of(context).brightness),
+          width: AppShapes.hairlineWidth,
+        ),
+        borderRadius: AppShapes.soft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

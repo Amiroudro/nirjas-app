@@ -44,7 +44,10 @@ class StudyBrief {
   }
 
   static bool _valid(dynamic s) =>
-      s is String && s.trim().isNotEmpty && s.length <= 600;
+      s is String &&
+      s.trim().isNotEmpty &&
+      s.length <= 600 &&
+      !RegExp(r'[\x00-\x1f\x7f]').hasMatch(s);
 
   static StudyBrief? parse(dynamic raw) {
     if (raw is! Map || raw['version'] != 1) return null;
@@ -65,7 +68,11 @@ class StudyBrief {
             ? const {'wording', 'shared_figures'}
             : const <String>{};
     if (rows is List) {
-      for (final r in rows.take(3)) {
+      // Scan a bounded prefix, but collect up to 3 VALID links:
+      // taking 3 rows before filtering let invalid rows crowd out
+      // a valid comparison report.
+      for (final r in rows.take(50)) {
+        if (links.length >= 3) break;
         if (r is! Map ||
             !reasons.contains(r['reason']) ||
             !const {'headline', 'lead'}.contains(r['anchor'])) {
