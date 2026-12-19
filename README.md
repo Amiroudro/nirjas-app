@@ -1,7 +1,5 @@
 # Nirjas App — current working app (handover 2026-12-19)
 
-[19 December upgrade report, test results and release checklist](RELEASE_2026-12-19.md)
-
 This is the **real, working** Nirjas Flutter app, pushed 2026-12-19 at Rudro's
 explicit order so GPT Codex (or any collaborator) can work with it completely.
 It replaces/coexists with earlier experimental code in this repo; where they
@@ -13,7 +11,7 @@ Companion repos:
   (Pages: https://amiroudro.github.io/nirjas-editions/editions/index.json)
 
 ## Current state
-- **v1.7.1, arm64 versionCode 4022**, package `com.nirjas.app`, ~26 MB APK
+- **v1.7.2, arm64 versionCode 4023**, package `com.nirjas.app`, ~26 MB APK
   (hard limit <30 MB). Release APKs live in `nirjas-editions` GitHub Releases.
 - Bengali-first daily newspaper study app for BCS/Bank exam preparation.
   News detail content in Bengali by default; English only for settings and
@@ -24,8 +22,17 @@ Companion repos:
   LIMITED Vocab/English/Remember/Knowledge/Profile — never display a screen
   as customizable if not implemented). Remember Knowledge Mosaic is default;
   Classic Cards preserved.
-- Tests: 1180 pass / 151 skip / 78 fail (78 are pre-existing stale-fixture/
-  golden failures, proven unchanged across baselines — never claim all pass).
+- v1.7.2 (2026-12-19, Rudro's decisions): practice box on all stories
+  incl. old editions; missed practice cards (আবার পড়ব) persist into
+  Revision (own storage `missed_study_cards_v1`, due today, মনে ছিল
+  reschedules 7 → 30 days then clears, cap 200); single-source label
+  hidden (only মিল/অমিল source lines shown); bundled editions refreshed
+  byte-identical from live nirjas-editions (49 editions, Dec 19 = 30
+  stories; assets/editions not in this repo snapshot).
+- Tests: full suite 1138 pass / 151 skip / 141 fail on 2026-12-19;
+  same failing files on the pre-v1.7.2 backup give 138 failures, so
+  ~all are pre-existing stale-fixture/golden failures (2 new are
+  bundle-content counts). Never claim all pass.
   `flutter analyze lib` clean. Zero new dependencies across recent phases;
   keep it that way (minimal deps: shared_preferences, url_launcher,
   path_provider, flutter_local_notifications; HTTP via dart:io).

@@ -173,7 +173,9 @@ void main() {
     expect(find.byType(TextButton), findsNothing);
     await t.pumpWidget(screen(
         sample(brief: {'version': 1, 'status': 'single-source'}, old: false)));
-    expect(find.textContaining('One source'), findsOneWidget);
+    // Rudro 2026-12-19: single-source label is noise — hidden.
+    expect(find.textContaining('One source'), findsNothing);
+    expect(find.textContaining('একটি উৎস'), findsNothing);
     expect(find.byType(TextButton), findsNothing);
   });
   testWidgets('switching story clears answers and review queue', (t) async {

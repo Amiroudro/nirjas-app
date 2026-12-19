@@ -131,8 +131,8 @@ void main() {
       expect(await svc.checkForUpdate(), isNull);
     });
 
-    test('current version code is 2022 (pubspec 1.7.1+2022)', () {
-      expect(AppUpdateService.currentVersionCode, 2022);
+    test('current version code is 2023 (pubspec 1.7.2+2023)', () {
+      expect(AppUpdateService.currentVersionCode, 2023);
     });
   });
 }

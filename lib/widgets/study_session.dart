@@ -9,7 +9,14 @@ import 'app_theme.dart';
 class StudySession extends StatefulWidget {
   final Story story;
   final String lang;
-  const StudySession({super.key, required this.story, required this.lang});
+
+  /// Rudro 2026-12-19: missed cards (আবার পড়ব) persist into
+  /// revision. Called with the card on every mark; the host
+  /// (story detail) saves/reschedules via AppState. Null in
+  /// isolated tests — practice still works, nothing persists.
+  final void Function(StudyPrompt card, bool remembered)? onMark;
+  const StudySession(
+      {super.key, required this.story, required this.lang, this.onMark});
 
   @override
   State<StudySession> createState() => _StudySessionState();
@@ -69,11 +76,15 @@ class _StudySessionState extends State<StudySession> {
     }
   }
 
-  void _mark(bool remembered) => setState(() {
-    if (!remembered) missed.add(deck[position]);
-    position++;
-    revealed = false;
-  });
+  void _mark(bool remembered) {
+    final card = deck[position];
+    widget.onMark?.call(card, remembered);
+    setState(() {
+      if (!remembered) missed.add(card);
+      position++;
+      revealed = false;
+    });
+  }
 
   String get _signal => switch (brief?.status) {
     'conflict' => tr(
@@ -84,14 +95,9 @@ class _StudySessionState extends State<StudySession> {
       'অন্য প্রতিবেদনেও মিল আছে। এটি স্বয়ংক্রিয় তুলনা, সত্যতার নিশ্চয়তা নয়।',
       'Overlap found in another report. This automated comparison cannot verify a claim.',
     ),
-    'single-source' => tr(
-      'একটি উৎস। অন্য প্রকাশকের প্রতিবেদনে মিল পাওয়া যায়নি।',
-      'One source. No matching report from another publisher was found.',
-    ),
-    'unconfirmed' => tr(
-      'তুলনার জন্য যথেষ্ট তথ্য পাওয়া যায়নি।',
-      'Insufficient evidence for a comparison.',
-    ),
+    // Rudro 2026-12-19: single-source / unconfirmed is noise —
+    // data still computed and stored, display only for মিল
+    // (corroborated) and অমিল (conflict) above.
     _ => '',
   };
 
@@ -139,6 +145,13 @@ class _StudySessionState extends State<StudySession> {
             'Remembered ${deck.length - missed.length} · Review ${missed.length}',
           ),
         ),
+        if (missed.isNotEmpty && widget.onMark != null) ...[
+          const SizedBox(height: 4),
+          Text(tr(
+            'আবার পড়ার কার্ডগুলো পুনরালোচনায় রাখা হয়েছে।',
+            'Missed cards saved to Revision.',
+          )),
+        ],
         TextButton(
           onPressed: () => setState(() => _reset(retry: missed.isNotEmpty)),
           child: Text(
@@ -201,7 +214,9 @@ class _StudySessionState extends State<StudySession> {
 
   @override
   Widget build(BuildContext context) {
-    final reports = brief?.reports ?? const <StudyLink>[];
+    final reports = _signal.isEmpty
+        ? const <StudyLink>[]
+        : brief?.reports ?? const <StudyLink>[];
     if (deck.isEmpty && brief == null) return const SizedBox.shrink();
     final colors = Theme.of(context).colorScheme;
     // Centralized tokens (neobrutalist system), not raw Material

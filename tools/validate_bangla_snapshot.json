@@ -3,15 +3,14 @@
   "note": "Per-file, per-kind counts of UNSUPPRESSED violations, plus suppressed counts. test/bangla_validator_test.dart compares its live in-process scan against these numbers. Regenerate after converting data; when Phase 4 conversion is complete every violations count here is 0 and the script exits 0.",
   "violations": {},
   "suppressed": {
-    "assets/editions/bn-2026-11-02.json": 16,
+    "assets/editions/bn-2026-11-02.json": 14,
     "assets/editions/bn-2026-11-16.json": 7,
     "assets/editions/bn-2026-11-18.json": 6,
     "assets/editions/bn-2026-11-19.json": 7,
-    "assets/editions/bn-2026-11-20.json": 7,
-    "assets/editions/bn-2026-11-25.json": 8
+    "assets/editions/bn-2026-11-20.json": 7
   },
   "totals": {
     "violations": 0,
-    "suppressed": 51
+    "suppressed": 41
   }
 }

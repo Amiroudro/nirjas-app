@@ -531,6 +531,13 @@ class _DueWordsTab extends StatelessWidget {
             (bn ? 'একটি ভুল আজ আবার দেখতে হবে।' : 'A mistake is due again.');
         actionLabel = bn ? 'খুলুন' : 'Open mistakes';
         onAction = () => onOpenTab(2);
+      case 'missed':
+        // Interactive card below; handled after switch.
+        return _MissedStudyCardView(
+          card: item.missedCard!,
+          state: state,
+          onAnswered: onAnswered,
+        );
       default:
         title = titleCase(item.headword ?? (bn ? 'শব্দ' : 'Word'));
         body = bn
@@ -610,6 +617,8 @@ class _UpcomingRow extends StatelessWidget {
       'mistake' => lang == 'bn' ? 'ভুলের খাতা' : 'Mistake Bank',
       'recall' => lang == 'bn' ? 'মনে করে লিখুন' : 'Recall',
       'fact' => lang == 'bn' ? 'বদলে যাওয়া তথ্য' : 'Updated fact',
+      'missed' => item.missedCard?.question ??
+          (lang == 'bn' ? 'আবার পড়ার কার্ড' : 'Missed card'),
       _ => titleCase(item.headword ?? (lang == 'bn' ? 'শব্দ' : 'Word')),
     };
     return Padding(
@@ -621,7 +630,9 @@ class _UpcomingRow extends StatelessWidget {
                 ? Icons.error_outline
                 : item.kind == 'recall'
                     ? Icons.edit_note_outlined
-                    : Icons.refresh,
+                    : item.kind == 'missed'
+                        ? Icons.bookmark_border
+                        : Icons.refresh,
             size: AppIconSizes.small,
             color: AppColors.secondaryFor(Theme.of(context).brightness),
           ),
@@ -1110,6 +1121,111 @@ class _MistakeRow extends StatelessWidget {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Rudro 2026-12-19 — a missed story practice card in আজকের পড়া:
+/// question first, reveal, then মনে ছিল (reschedule 7 → 30 days,
+/// then cleared) or আবার পড়ব (back tomorrow). Bengali-first;
+/// follows the card's own language, not the interface language.
+class _MissedStudyCardView extends StatefulWidget {
+  final MissedStudyCard card;
+  final AppState state;
+  final VoidCallback onAnswered;
+  const _MissedStudyCardView({
+    required this.card,
+    required this.state,
+    required this.onAnswered,
+  });
+
+  @override
+  State<_MissedStudyCardView> createState() => _MissedStudyCardViewState();
+}
+
+class _MissedStudyCardViewState extends State<_MissedStudyCardView> {
+  bool _revealed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = widget.card;
+    final bn = card.lang == 'bn';
+    final brightness = Theme.of(context).brightness;
+    return NirjasBlock(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            bn ? 'আবার পড়ার কার্ড' : 'Missed card',
+            style: AppType.label.copyWith(
+              color: AppColors.secondaryFor(brightness),
+            ),
+          ),
+          if (card.headline.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.s4),
+            Text(
+              card.headline,
+              style: AppType.caption.copyWith(
+                height: 1.65,
+                color: AppColors.secondaryFor(brightness),
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.s8),
+          Text(card.question, style: AppType.title),
+          const SizedBox(height: AppSpacing.s12),
+          if (!_revealed)
+            NirjasButton(
+              label: bn ? 'উত্তর দেখুন' : 'Reveal answer',
+              variant: NirjasButtonVariant.secondary,
+              onPressed: () => setState(() => _revealed = true),
+            )
+          else ...[
+            Text(
+              card.answer,
+              style: AppType.body.copyWith(
+                color: AppColors.inkFor(brightness),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s12),
+            Wrap(
+              spacing: AppSpacing.s8,
+              runSpacing: AppSpacing.s8,
+              children: [
+                NirjasButton(
+                  label: bn ? 'আবার পড়ব' : 'Review again',
+                  variant: NirjasButtonVariant.secondary,
+                  onPressed: () async {
+                    await widget.state.recordMissedStudyCardReview(
+                        card.key,
+                        remembered: false);
+                    widget.onAnswered();
+                  },
+                ),
+                NirjasButton(
+                  label: bn ? 'মনে ছিল' : 'Got it',
+                  onPressed: () async {
+                    await widget.state.recordMissedStudyCardReview(
+                        card.key,
+                        remembered: true);
+                    widget.onAnswered();
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.s8),
+            Text(
+              bn
+                  ? 'মনে ছিল: ৭ দিন পর, তারপর ৩০ দিন পর আবার আসবে; তারপর শেষ। আবার পড়ব: আগামীকাল ফিরবে।'
+                  : 'Got it: returns in 7 days, then 30 days, then done. Review again: returns tomorrow.',
+              style: AppType.caption.copyWith(
+                height: 1.65,
+                color: AppColors.secondaryFor(brightness),
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -1457,6 +1457,27 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
         key: ValueKey('study-${edition.date}-${story.id}-$newsLang'),
         story: story,
         lang: newsLang,
+        onMark: (card, remembered) {
+          // Practice everywhere (all editions, Rudro 2026-12-19);
+          // missed cards persist into revision, মনে ছিল on a
+          // previously missed card reschedules/clears it.
+          if (remembered) {
+            _state.recordMissedStudyCardReview(
+              _state.missedStudyCardKey(
+                  edition.date, story.id, card.question),
+              remembered: true,
+            );
+          } else {
+            _state.recordMissedStudyCard(
+              editionDate: edition.date,
+              storyId: story.id,
+              headline: story.headlineIn(newsLang),
+              question: card.question,
+              answer: card.answer,
+              lang: newsLang,
+            );
+          }
+        },
       ),
       // বিস্তারিত redesign (2026-11-28): the post-lead body is
       // grouped into NirjasAccordion sections — the same component

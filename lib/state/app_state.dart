@@ -255,6 +255,87 @@ class RetentionCheck {
 /// 'mistake'. For words [headword] is set; for recall prompts
 /// [storyId] + [promptIndex] (+ [isExamQa]) locate the prompt in the
 /// loaded editions; for mistakes [mistake] carries the question.
+/// Rudro 2026-12-19 — one missed story practice card (আবার পড়ব)
+/// persisted for revision. Stored verbatim (question + answer +
+/// story headline) so it stays reviewable even after its edition
+/// leaves the 7-edition revision window. Separate storage and
+/// scheduling from the word SRS / review_schedule ladder: this
+/// never touches existing SRS entries.
+class MissedStudyCard {
+  final String key;
+  final String editionDate;
+  final String storyId;
+  final String headline;
+  final String question;
+  final String answer;
+  final String lang;
+  final String due;
+  final int stage;
+  final int misses;
+  final String lastMissed;
+
+  const MissedStudyCard({
+    required this.key,
+    required this.editionDate,
+    required this.storyId,
+    required this.headline,
+    required this.question,
+    required this.answer,
+    required this.lang,
+    required this.due,
+    required this.stage,
+    required this.misses,
+    required this.lastMissed,
+  });
+
+  MissedStudyCard copyWith({String? due, int? stage, int? misses,
+      String? lastMissed, String? headline, String? answer}) =>
+      MissedStudyCard(
+        key: key,
+        editionDate: editionDate,
+        storyId: storyId,
+        headline: headline ?? this.headline,
+        question: question,
+        answer: answer ?? this.answer,
+        lang: lang,
+        due: due ?? this.due,
+        stage: stage ?? this.stage,
+        misses: misses ?? this.misses,
+        lastMissed: lastMissed ?? this.lastMissed,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'k': key,
+        'edition': editionDate,
+        'story': storyId,
+        'headline': headline,
+        'q': question,
+        'a': answer,
+        'lang': lang,
+        'due': due,
+        'stage': stage,
+        'misses': misses,
+        'last': lastMissed,
+      };
+
+  factory MissedStudyCard.fromJson(Map<String, dynamic> json) {
+    int asInt(Object? v) => v is int ? v : int.tryParse('$v') ?? 0;
+    return MissedStudyCard(
+      key: json['k'] as String? ?? '',
+      editionDate: json['edition'] as String? ?? '',
+      storyId: json['story'] as String? ?? '',
+      headline: json['headline'] as String? ?? '',
+      question: json['q'] as String? ?? '',
+      answer: json['a'] as String? ?? '',
+      lang: json['lang'] as String? ?? 'bn',
+      due: json['due'] as String? ?? '',
+      stage: asInt(json['stage']),
+      misses: asInt(json['misses']),
+      lastMissed: json['last'] as String? ?? '',
+    );
+  }
+}
+
 class ReviewQueueItem {
   final String kind;
   final String key;
@@ -266,6 +347,7 @@ class ReviewQueueItem {
   final int? promptIndex;
   final bool isExamQa;
   final Mistake? mistake;
+  final MissedStudyCard? missedCard;
 
   const ReviewQueueItem({
     required this.kind,
@@ -278,6 +360,7 @@ class ReviewQueueItem {
     this.promptIndex,
     this.isExamQa = false,
     this.mistake,
+    this.missedCard,
   });
 }
 
@@ -479,6 +562,10 @@ class AppState extends ChangeNotifier {
   // ('NotoSansBengali' default; picker families in
   // NeoFonts.pickerFamilies).
   static const _kBanglaFont = 'bangla_font';
+  // Missed story practice cards (Rudro 2026-12-19): NEW key only,
+  // existing user data untouched. JSON list of MissedStudyCard.
+  static const _kMissedStudyCards = 'missed_study_cards_v1';
+  static const int missedStudyCardCap = 200;
 
   SharedPreferences? _prefs;
 
@@ -715,6 +802,10 @@ class AppState extends ChangeNotifier {
   /// a row (lifetime counter; clearing the deck does not reset it).
   int mistakesClearedCount = 0;
 
+  /// Missed story practice cards awaiting revision, keyed by
+  /// [missedStudyCardKey]. Own schedule; word SRS untouched.
+  final Map<String, MissedStudyCard> missedStudyCards = {};
+
   /// Syllabus weights tables loaded from
   /// assets/syllabus-weights.json (never hard-coded). Empty until
   /// [loadSyllabusWeights] runs in [init]; every readiness getter
@@ -857,6 +948,18 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
     }
     mistakesClearedCount = _prefs!.getInt(_kMistakesCleared) ?? 0;
+    for (final raw in _prefs!.getStringList(_kMissedStudyCards) ?? const []) {
+      try {
+        final card = MissedStudyCard.fromJson(
+            jsonDecode(raw) as Map<String, dynamic>);
+        if (card.key.isNotEmpty &&
+            card.question.trim().isNotEmpty &&
+            card.answer.trim().isNotEmpty &&
+            DateTime.tryParse(card.due) != null) {
+          missedStudyCards[card.key] = card;
+        }
+      } catch (_) {}
+    }
     // Merge fix (2026-11-26): do NOT await the syllabus-weights asset
     // load here. Awaiting rootBundle inside init() hangs tests that
     // call init() in a testWidgets body without pumping first (the
@@ -1601,11 +1704,29 @@ class AppState extends ChangeNotifier {
         mistake: m,
       ));
     }
+    // Missed story practice cards due today or overdue.
+    for (final card in missedStudyCards.values) {
+      if (!_scheduleDue(card.due, today)) continue;
+      if (!seen.add(card.key)) continue;
+      out.add(ReviewQueueItem(
+        kind: 'missed',
+        key: card.key,
+        due: card.due,
+        intervalDays: 1,
+        editionDate: card.editionDate,
+        storyId: card.storyId,
+        missedCard: card,
+      ));
+    }
     out.sort((a, b) {
       final byDue = a.due.compareTo(b.due);
       if (byDue != 0) return byDue;
-      int rank(String kind) =>
-          switch (kind) { 'mistake' => 0, 'word' => 1, _ => 2 };
+      int rank(String kind) => switch (kind) {
+            'mistake' => 0,
+            'missed' => 1,
+            'word' => 2,
+            _ => 3
+          };
       return rank(a.kind).compareTo(rank(b.kind));
     });
     return out;
@@ -1697,6 +1818,20 @@ class AppState extends ChangeNotifier {
           headword: w.headword,
         ));
       }
+    }
+    for (final card in missedStudyCards.values) {
+      final dt = DateTime.tryParse(card.due);
+      if (dt == null || !_dateOnly(dt).isAfter(today)) continue;
+      if (!seen.add(card.key)) continue;
+      out.add(ReviewQueueItem(
+        kind: 'missed',
+        key: card.key,
+        due: card.due,
+        intervalDays: 1,
+        editionDate: card.editionDate,
+        storyId: card.storyId,
+        missedCard: card,
+      ));
     }
     out.sort((a, b) => a.due.compareTo(b.due));
     return out;
@@ -1801,6 +1936,112 @@ class AppState extends ChangeNotifier {
       await _persistReviewSchedule();
     }
     notifyListeners();
+  }
+
+  // --- Missed story practice cards (Rudro 2026-12-19) ----------
+
+  /// Dedupe identity: edition + story + normalized question.
+  /// Question text itself is stored on the card, not in the key.
+  String missedStudyCardKey(
+      String editionDate, String storyId, String question) {
+    final normalized = question.trim().toLowerCase().replaceAll(
+        RegExp(r'\s+'), ' ');
+    var hash = 5381;
+    for (final unit in normalized.codeUnits) {
+      hash = ((hash * 33) ^ unit) & 0x7fffffff;
+    }
+    return 'missed:$editionDate:$storyId:$hash';
+  }
+
+  Future<void> _persistMissedStudyCards() async {
+    await _prefs?.setStringList(
+      _kMissedStudyCards,
+      missedStudyCards.values.map((c) => jsonEncode(c.toJson())).toList(),
+    );
+  }
+
+  /// আবার পড়ব in story practice: save (or refresh) the card for
+  /// revision. Due today, so it is in আজকের পড়া at once and stays
+  /// overdue until reviewed. Re-missing resets the stage.
+  /// Cap [missedStudyCardCap]: oldest last-missed evicted first.
+  Future<void> recordMissedStudyCard({
+    required String editionDate,
+    required String storyId,
+    required String headline,
+    required String question,
+    required String answer,
+    required String lang,
+    DateTime? now,
+  }) async {
+    if (question.trim().isEmpty || answer.trim().isEmpty) return;
+    final today = _dateOnly(now ?? DateTime.now());
+    final key = missedStudyCardKey(editionDate, storyId, question);
+    final existing = missedStudyCards[key];
+    missedStudyCards[key] = MissedStudyCard(
+      key: key,
+      editionDate: editionDate,
+      storyId: storyId,
+      headline: headline,
+      question: question.trim(),
+      answer: answer.trim(),
+      lang: lang,
+      due: _isoDate(today),
+      stage: 0,
+      misses: (existing?.misses ?? 0) + 1,
+      lastMissed: _isoDate(today),
+    );
+    if (missedStudyCards.length > missedStudyCardCap) {
+      final sorted = missedStudyCards.values.toList()
+        ..sort((a, b) => a.lastMissed.compareTo(b.lastMissed));
+      for (final card
+          in sorted.take(missedStudyCards.length - missedStudyCardCap)) {
+        missedStudyCards.remove(card.key);
+      }
+    }
+    await _persistMissedStudyCards();
+    notifyListeners();
+  }
+
+  /// মনে ছিল / আবার পড়ব when reviewing a missed card (revision
+  /// deck, or the same card again in story practice):
+  /// remembered -> stage advances, due in 7 then 30 days, then
+  /// cleared for good; missed again -> stage 0, due tomorrow.
+  /// Remembering a card that was never missed records nothing.
+  Future<void> recordMissedStudyCardReview(
+    String key, {
+    required bool remembered,
+    DateTime? now,
+  }) async {
+    final card = missedStudyCards[key];
+    if (card == null) return;
+    final today = _dateOnly(now ?? DateTime.now());
+    if (!remembered) {
+      missedStudyCards[key] = card.copyWith(
+        due: _isoDate(today.add(const Duration(days: 1))),
+        stage: 0,
+        misses: card.misses + 1,
+        lastMissed: _isoDate(today),
+      );
+    } else if (card.stage >= 2) {
+      missedStudyCards.remove(key);
+    } else {
+      final stage = card.stage + 1;
+      missedStudyCards[key] = card.copyWith(
+        due: _isoDate(
+            today.add(Duration(days: stage == 1 ? 7 : 30))),
+        stage: stage,
+      );
+    }
+    await _persistMissedStudyCards();
+    notifyListeners();
+  }
+
+  List<MissedStudyCard> get dueMissedStudyCards {
+    final today = _dateOnly(DateTime.now());
+    return missedStudyCards.values
+        .where((c) => _scheduleDue(c.due, today))
+        .toList()
+      ..sort((a, b) => a.due.compareTo(b.due));
   }
 
   /// Retention-check results, per interval: correct / attempted for
