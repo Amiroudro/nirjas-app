@@ -1,0 +1,111 @@
+name: nirjas
+description: "নির্যাস — বাংলাদেশের সংবাদপত্র থেকে BCS/Bank পরীক্ষার প্রস্তুতির দৈনিক সংস্করণ। সম্পূর্ণ অফলাইন, বিনামূল্যে, লগইন ছাড়া।"
+publish_to: "none"
+version: 1.7.1+2022
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.3.2
+  url_launcher: ^6.3.1
+  # Phase 5: downloaded editions are saved under the app documents
+  # directory. Already in the local pub cache (2.1.5) — no network
+  # fetch needed. HTTP uses dart:io HttpClient, no http package.
+  # path_provider_android is pinned EXACTLY to 2.2.17: the newer
+  # 2.2.20 needs AGP 8.12.1, which this project (AGP 8.9.2) does
+  # not have cached (a caret range would still pick 2.2.20).
+  path_provider: ^2.1.5
+  path_provider_android: 2.2.17
+  # Daily edition notification (2026-12-10): local only, no Firebase,
+  # no server, no paid service. Pinned to 19.x: v23 needs Flutter
+  # 3.44+, this project is on Flutter 3.35.7 (19.5.0 needs >=3.22).
+  flutter_local_notifications: ^19.5.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/editions/
+    - assets/ui-config.json
+    # Addendum 2026-11-26: syllabus weights, fact ledger, past-paper
+    # bank and exam notices are DATA files, never code — a pattern
+    # change is a file edit. Viva is 100 marks everywhere.
+    - assets/syllabus-weights.json
+    - assets/fact-ledger.json
+    - assets/past-paper-bank.json
+    - assets/exam-notices.json
+    # Signal Board (2026-11-27): deterministic engine output, bundled
+    # like ui-config.json; the engine rewrites it each morning.
+    - assets/signals.json
+    # Gelasio OFL licence text (2026-11-29): the licence travels
+    # with the font it covers.
+    - assets/fonts/OFL-Gelasio.txt
+    # Nirjas brand art (2026-11-27): Rudro's own artworks — wide banner
+    # for the splash screen, square for the About page. Bundled, offline.
+    - assets/brand/
+  # Bundled fonts (offline app — never fetched at runtime).
+  # Neobrutalist reskin (2026-11-28): Anek Bangla 600/800 for
+  # display and headings, Noto Sans Bengali 400/700 for body and
+  # UI (the neutral default — Rudro has NOT confirmed Lipishree
+  # as the default). Hind Siliguri REMOVED entirely (Rudro
+  # dislikes it). Picker fonts Rudro chose: Lipishree 400,
+  # Kalpana 400, Atma 400/700, Noto Serif Bengali 400 + 700.
+  # Noto Serif Bengali ships as a variable font upstream
+  # (NotoSerifBengali[wdth,wght].ttf); the file below is that
+  # variable font, declared at weight 400 (default instance =
+  # Regular). Atma + Noto Serif Bengali are OFL, from Google
+  # Fonts. All OFL-licensed. Noto Serif Bengali Bold stays
+  # declared: two screens still set it directly (flashcard,
+  # story detail) — Phase 3 cleanup.
+  # Gelasio (2026-11-29): the English default — Georgia's lawful
+  # stand-in (Google Fonts, SIL OFL 1.1, github.com/google/fonts
+  # ofl/gelasio). The repo carries only the variable font
+  # (Gelasio[wght].ttf, 400–700); it is declared once, without a
+  # weight, so the engine interpolates the wght axis for Bold.
+  # Latin only — Bengali glyphs fall through to the Bengali
+  # fallback list (see lib/design/app_fonts.dart). English
+  # headlines stay Anek Bangla.
+  fonts:
+    - family: Gelasio
+      fonts:
+        - asset: assets/fonts/Gelasio[wght].ttf
+    - family: AnekBangla
+      fonts:
+        - asset: assets/fonts/AnekBangla-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/AnekBangla-ExtraBold.ttf
+          weight: 800
+    - family: NotoSerifBengali
+      fonts:
+        - asset: assets/fonts/NotoSerifBengali-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSerifBengali-Bold.ttf
+          weight: 700
+    - family: NotoSansBengali
+      fonts:
+        - asset: assets/fonts/NotoSansBengali-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansBengali-Bold.ttf
+          weight: 700
+    - family: Lipishree
+      fonts:
+        - asset: assets/fonts/Lipishree-Regular.ttf
+          weight: 400
+    - family: Kalpana
+      fonts:
+        - asset: assets/fonts/Kalpana-Regular.ttf
+          weight: 400
+    - family: Atma
+      fonts:
+        - asset: assets/fonts/Atma-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Atma-Bold.ttf
+          weight: 700
