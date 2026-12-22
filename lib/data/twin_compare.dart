@@ -19,6 +19,7 @@
 ///   2026-11-01 CA07; * LDC vs Developing country — 2026-11-18 CA03.
 library;
 
+import 'reference_index.dart' as ref;
 import 'confusable_pairs.dart';
 import 'link_index.dart';
 
@@ -115,11 +116,32 @@ class TwinCompare {
   });
 }
 
+TwinCompare referenceTwin(ref.RowData topic) {
+  CompareSide side(ref.RowData data) {
+    final source = ref.source(data['src']);
+    return CompareSide(nameBn: data['bn'], nameEn: data['en'],
+      facts: (data['facts'] as List).cast<String>(),
+      sourceName: source.first, sourceUrl: source.last);
+  }
+  final pair = ref.pair(topic);
+  final a = side(pair.first);
+  final b = side(pair.last);
+  return TwinCompare(
+    id: "ref-${topic['id']}",
+    aliasesA: [a.nameEn.toLowerCase(), a.nameBn],
+    aliasesB: [b.nameEn.toLowerCase(), b.nameBn],
+    content: CompareContent(a: a, b: b, decisiveDifference: topic['contrast'],
+      whyMixedUp: '${a.nameBn} — ${a.facts.first} ${b.nameBn} — ${b.facts.first}'),
+  );
+}
+
 /// The IMF vs World Bank twin is built from the Confusable Pair of the
 /// same name ([compareContentOfPair]) — one source of truth, so the drill
 /// and the twin can never drift apart. The other twins are `const`
 /// because their facts come straight from edition distinctions.
 final List<TwinCompare> kTwinCompares = [
+  for (final t in ref.topics)
+    if (!const {'finance','ldc'}.contains(t['id'])) referenceTwin(t),
   TwinCompare(
     id: 'imf-vs-world-bank',
     content: compareContentOfPair(kConfusablePairs.firstWhere(

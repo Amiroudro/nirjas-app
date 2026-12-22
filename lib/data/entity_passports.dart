@@ -7,21 +7,14 @@
 /// VERIFIED-ONLY RULE: a field that could not be verified from a
 /// named source is stored as null with [PassportField.verified]
 /// false, and the UI shows "যাচাই করা যায়নি" for it — never a
-/// guessed year or HQ. Conflicting sources also count as unverified
-/// (BGMEA's founding year: 1977 per Banglapedia vs 1983 per
-/// Wikipedia; IMF membership: 190 vs 191).
+/// guessed year or HQ. A dated membership milestone or an explicitly
+/// attributed statement is preferable to an uncertain current count.
+/// The original profiles and the catalogue study cards share one book.
 ///
-/// Passports are built from the institutions sections (307/367
-/// stories) plus knowledge-map nodes, with every field web-checked
-/// where the editions do not carry it. The "Bangladesh link" of each
-/// card comes from the edition stories themselves wherever possible.
-///
-/// STAMPS: each card collected earns a stamp. The stamp book
-/// ([PassportStampBook]) is the revision list for passports. It is
-/// in-memory only in this delivery — persisting it needs a small
-/// AppState addition (see REPORT.md follow-up wiring); nothing in
-/// app_state.dart was edited here.
+/// The shared book persists stamps on this device.
 library;
+
+import 'reference_index.dart' as ref;
 
 /// The marker shown for an unverified field, in both languages.
 const String unverifiedMarkerBn = 'যাচাই করা যায়নি';
@@ -87,6 +80,7 @@ class EntityPassport {
   /// [findPassport] can match institution names to cards.
   final List<String> aliases;
 
+  final List<PassportField>? studyFields;
   final PassportField founded;
   final PassportField headquarters;
   final PassportField membersOrRole;
@@ -101,6 +95,7 @@ class EntityPassport {
     required this.nameBn,
     required this.kind,
     this.aliases = const [],
+    this.studyFields,
     required this.founded,
     required this.headquarters,
     required this.membersOrRole,
@@ -109,7 +104,7 @@ class EntityPassport {
   });
 
   /// All four fields, in card order.
-  List<PassportField> get fields =>
+  List<PassportField> get fields => studyFields ??
       [founded, headquarters, membersOrRole, bangladeshLink];
 
   /// Labels of the fields that are unverified on this card.
@@ -140,10 +135,22 @@ class EntityPassport {
 
 /// The stamp book: the revision list for passports. Stamping a card
 /// records it here; [stampedIds] in stamp order is what the revision
-/// view lists. In-memory only in this delivery — see the follow-up
-/// wiring in REPORT.md for persisting it in AppState and returning
-/// stamped cards through the adaptive review loop.
+/// view lists. Persistence is attached by the app at startup.
 class PassportStampBook {
+  void Function(Map<String,String>)? onChanged;
+
+  void restore(Map values) {
+    final ids = allEntityPassports.map((p) => p.id).toSet();
+    for (final entry in values.entries) {
+      final id = entry.key;
+      final date = entry.value;
+      if (id is! String || date is! String || !ids.contains(id) || isStamped(id)) continue;
+      if (DateTime.tryParse(date)?.toIso8601String().split('T').first != date) continue;
+      _stampedIds.add(id);
+      stampedOn[id] = date;
+    }
+  }
+
   final List<String> _stampedIds = [];
   final Map<String, String> stampedOn = {};
 
@@ -161,6 +168,7 @@ class PassportStampBook {
     stampedOn[passportId] =
         '${d.year}-${d.month.toString().padLeft(2, '0')}-'
         '${d.day.toString().padLeft(2, '0')}';
+    onChanged?.call(Map.unmodifiable(stampedOn));
     return true;
   }
 
@@ -176,7 +184,37 @@ const String _checked = '2026-11-27';
 /// All passports built for this delivery: 15 cards. Every field
 /// traces to a named source; unverified fields are null-valued and
 /// listed in [EntityPassport.unverifiedFields].
-const List<EntityPassport> allEntityPassports = [
+EntityPassport _studyPassport(String id, ref.RowData entity) {
+  const unknown = PassportField(labelEn: 'Unknown', labelBn: 'অজানা');
+  final src = ref.source(entity['src']);
+  final role = PassportField(labelEn: 'Role', labelBn: 'পরিচিতি',
+    valueEn: entity['role'], valueBn: entity['roleBn'],
+    sourceName: src.first, sourceUrl: src.last);
+  final topic = ref.topics.firstWhere((t) => t['id'] == entity['topic']);
+  return EntityPassport(id: id, nameEn: entity['en'], nameBn: entity['bn'],
+    aliases: (entity['aliases'] as List).cast<String>(),
+    kind: id == 'ganges' ? 'treaty' : 'organisation',
+    founded: unknown, headquarters: unknown, membersOrRole: role,
+    bangladeshLink: unknown, checkedOn: ref.catalog['checked'],
+    studyFields: [
+      role,
+      for (final e in topic['events'])
+        PassportField(labelEn: e['date'], labelBn: e['date'],
+          valueEn: e['en'], valueBn: e['bn'],
+          sourceName: ref.source(e['src']).first, sourceUrl: ref.source(e['src']).last),
+      for (final side in ref.pair(topic))
+        PassportField(labelEn: 'Related concept', labelBn: side['bn'],
+          valueEn: side['en'], valueBn: (side['facts'] as List).join(' '),
+          sourceName: ref.source(side['src']).first, sourceUrl: ref.source(side['src']).last),
+    ]);
+}
+
+final List<EntityPassport> allEntityPassports = [
+  for (final entry in ref.entities.entries) _studyPassport(entry.key, entry.value),
+  ..._editionPassports,
+];
+
+const _editionPassports = <EntityPassport>[
   EntityPassport(
     id: 'imf',
     nameEn: 'International Monetary Fund (IMF)',
@@ -203,17 +241,12 @@ const List<EntityPassport> allEntityPassports = [
           'https://www.investopedia.com/articles/investing/070715/confused-how-imf-world-bank-wto-differ.asp',
     ),
     membersOrRole: PassportField(
-      labelEn: 'Members / role',
-      labelBn: 'সদস্য / ভূমিকা',
-      valueEn: 'Membership: not verified (sources disagree, 190 vs 191). '
-          'Role: global monetary cooperation; lends to countries in '
-          'balance-of-payments trouble.',
-      valueBn: 'সদস্য: যাচাই করা যায়নি (সূত্রে মতভেদ, ১৯০ বনাম ১৯১)। '
-          'ভূমিকা: বৈশ্বিক আর্থিক সহযোগিতা; অর্থপ্রদানের ভারসাম্য '
-          'সংকটে থাকা দেশকে ঋণ দেয়।',
-      sourceName: 'Investopedia, IMF, WTO, and World Bank',
-      sourceUrl:
-          'https://www.investopedia.com/articles/investing/070715/confused-how-imf-world-bank-wto-differ.asp',
+      labelEn: 'Membership milestone',
+      labelBn: 'সদস্যপদের মাইলফলক',
+      valueEn: 'Liechtenstein joined as the 191st member on 21 October 2024.',
+      valueBn: '২১ অক্টোবর ২০২৪ লিশটেনস্টাইন ১৯১তম সদস্য হিসেবে যোগ দেয়।',
+      sourceName: 'IMF · 2026-12-22',
+      sourceUrl: 'https://www.imf.org/en/news/articles/2024/10/21/pr-24387-liechtenstein-principality-of-liechtenstein-becomes-imfs-191st-member',
     ),
     bangladeshLink: PassportField(
       labelEn: 'Bangladesh link',
@@ -348,11 +381,12 @@ const List<EntityPassport> allEntityPassports = [
           'https://www.careerpower.in/international-organizations-and-their-headquarters.html',
     ),
     membersOrRole: PassportField(
-      labelEn: 'Members / role',
-      labelBn: 'সদস্য / ভূমিকা',
-      valueEn: null,
-      valueBn: null,
-      sourceName: '',
+      labelEn: 'Objective',
+      labelBn: 'উদ্দেশ্য',
+      valueEn: 'Stabilise greenhouse gas concentrations to prevent dangerous human interference with the climate system.',
+      valueBn: 'জলবায়ু ব্যবস্থায় বিপজ্জনক মানবসৃষ্ট হস্তক্ষেপ ঠেকাতে গ্রিনহাউস গ্যাসের ঘনত্ব স্থিতিশীল করা।',
+      sourceName: 'UNFCCC · Article 2 · 2026-12-22',
+      sourceUrl: 'https://unfccc.int/resource/ccsites/seychell/conven/text/art02.htm',
     ),
     bangladeshLink: PassportField(
       labelEn: 'Bangladesh link',
@@ -391,19 +425,12 @@ const List<EntityPassport> allEntityPassports = [
           'https://parchamclasses.in/govt-exam-update/important-international-organizations-headquarters-un-bodies-imf-world-bank-wto-brics-sco-asean-headquarters-heads-and-m',
     ),
     membersOrRole: PassportField(
-      labelEn: 'Members / role',
-      labelBn: 'সদস্য / ভূমিকা',
-      valueEn: 'Membership: not verified (194 before 2026; the United '
-          'States\u2019 withdrawal took effect 22 January 2026, so the '
-          'current count is disputed). Role: global public health; '
-          'sets health standards and coordinates emergencies.',
-      valueBn: 'সদস্য: যাচাই করা যায়নি (২০২৬-এর আগে ১৯৪; যুক্তরাষ্ট্রের '
-          'প্রত্যাহার ২২ জানুয়ারি ২০২৬ থেকে কার্যকর, তাই বর্তমান '
-          'সংখ্যা নিয়ে মতভেদ আছে)। ভূমিকা: বৈশ্বিক জনস্বাস্থ্য; '
-          'স্বাস্থ্য মান নির্ধারণ ও জরুরি পরিস্থিতিতে সমন্বয়।',
-      sourceName: 'Parcham Classes, Important International Organizations',
-      sourceUrl:
-          'https://parchamclasses.in/govt-exam-update/important-international-organizations-headquarters-un-bodies-imf-world-bank-wto-brics-sco-asean-headquarters-heads-and-m',
+      labelEn: 'Role',
+      labelBn: 'ভূমিকা',
+      valueEn: 'Coordinates international health emergency response and promotes universal health coverage.',
+      valueBn: 'স্বাস্থ্য জরুরি পরিস্থিতিতে আন্তর্জাতিক সাড়া সমন্বয় করে এবং সর্বজনীন স্বাস্থ্যসেবার প্রসারে কাজ করে।',
+      sourceName: 'WHO · 2026-12-22',
+      sourceUrl: 'https://www.who.int/about',
     ),
     bangladeshLink: PassportField(
       labelEn: 'Bangladesh link',
@@ -490,23 +517,20 @@ const List<EntityPassport> allEntityPassports = [
           'https://www.careerpower.in/international-organizations-and-their-headquarters.html',
     ),
     membersOrRole: PassportField(
-      labelEn: 'Members / role',
-      labelBn: 'সদস্য / ভূমিকা',
-      valueEn: 'Principal judicial organ of the United Nations; hears '
-          'cases between states. (Number of judges not verified.)',
-      valueBn: 'জাতিসংঘের প্রধান বিচারিক সংস্থা; রাষ্ট্রের বিরুদ্ধে '
-          'মামলা শোনে। (বিচারকের সংখ্যা যাচাই করা যায়নি।)',
-      sourceName: 'Bundled editions, institutions sections; '
-          'CareerPower, International Organizations and their Headquarters',
-      sourceUrl:
-          'https://www.careerpower.in/international-organizations-and-their-headquarters.html',
+      labelEn: 'Bench',
+      labelBn: 'বিচারক',
+      valueEn: 'The UN General Assembly and Security Council elect 15 judges for nine-year terms.',
+      valueBn: 'জাতিসংঘের সাধারণ পরিষদ ও নিরাপত্তা পরিষদ ৯ বছরের জন্য ১৫ জন বিচারক নির্বাচন করে।',
+      sourceName: 'ICJ · The Court at a glance · 2026-12-22',
+      sourceUrl: 'https://api.icj-cij.org/sites/default/files/documents/the-court-at-a-glance-en.pdf#page=5',
     ),
     bangladeshLink: PassportField(
       labelEn: 'Bangladesh link',
       labelBn: 'বাংলাদেশের সঙ্গে সম্পর্ক',
-      valueEn: null,
-      valueBn: null,
-      sourceName: '',
+      valueEn: 'Bangladesh took part in the December 2024 hearings on the climate obligations of states.',
+      valueBn: 'রাষ্ট্রের জলবায়ু সংক্রান্ত দায় নিয়ে ২০২৪ সালের ডিসেম্বরের শুনানিতে বাংলাদেশ অংশ নেয়।',
+      sourceName: 'ICJ · 2024/81 · 2026-12-22',
+      sourceUrl: 'https://api.icj-cij.org/sites/default/files/case-related/187/187-20241213-pre-01-00-en.pdf#page=1',
     ),
   ),
   EntityPassport(
@@ -535,15 +559,12 @@ const List<EntityPassport> allEntityPassports = [
           'https://gknow.in/list-of-international-organisations-and-their-headquarters-pdf/?amp=1',
     ),
     membersOrRole: PassportField(
-      labelEn: 'Members / role',
-      labelBn: 'সদস্য / ভূমিকা',
-      valueEn: 'Membership count not verified. Regional development '
-          'bank for Asia and the Pacific.',
-      valueBn: 'সদস্য সংখ্যা যাচাই করা যায়নি। এশিয়া ও প্রশান্ত '
-          'মহাসাগরীয় অঞ্চলের আঞ্চলিক উন্নয়ন ব্যাংক।',
-      sourceName: 'GK Now, List of International Organisations',
-      sourceUrl:
-          'https://gknow.in/list-of-international-organisations-and-their-headquarters-pdf/?amp=1',
+      labelEn: 'Members',
+      labelBn: 'সদস্য',
+      valueEn: '69 members, including 50 from the region, according to ADB.',
+      valueBn: 'এডিবির তথ্য অনুযায়ী ৬৯ সদস্যের মধ্যে ৫০টি এই অঞ্চলের।',
+      sourceName: 'Asian Development Bank · 2026-12-22',
+      sourceUrl: 'https://www.adb.org/about/how-were-organized',
     ),
     bangladeshLink: PassportField(
       labelEn: 'Bangladesh link',
@@ -657,11 +678,12 @@ const List<EntityPassport> allEntityPassports = [
     ],
     checkedOn: _checked,
     founded: PassportField(
-      labelEn: 'Founded',
-      labelBn: 'প্রতিষ্ঠা',
-      valueEn: null,
-      valueBn: null,
-      sourceName: '',
+      labelEn: 'Start year reported by BGMEA',
+      labelBn: 'বিজিএমইএর নিজস্ব তথ্যে শুরুর বছর',
+      valueEn: '1983, according to the association.',
+      valueBn: 'সংস্থার নিজস্ব বিবরণ অনুযায়ী ১৯৮৩।',
+      sourceName: 'BGMEA · At a glance · 2026-12-22',
+      sourceUrl: 'https://www.bgmea.com.bd/index.php/page/aboutus',
     ),
     headquarters: PassportField(
       labelEn: 'Headquarters',
@@ -765,11 +787,12 @@ const List<EntityPassport> allEntityPassports = [
       sourceName: 'Bundled editions, topic GK',
     ),
     headquarters: PassportField(
-      labelEn: 'Headquarters',
-      labelBn: 'সদর দপ্তর',
-      valueEn: null,
-      valueBn: null,
-      sourceName: '',
+      labelEn: 'Office',
+      labelBn: 'কার্যালয়',
+      valueEn: 'UGC Bhaban, Agargaon, Dhaka 1207',
+      valueBn: 'ইউজিসি ভবন, আগারগাঁও, ঢাকা ১২০৭',
+      sourceName: 'UGC Bangladesh · 2026-12-22',
+      sourceUrl: 'https://upms.ugc.gov.bd/sobuj-pata',
     ),
     membersOrRole: PassportField(
       labelEn: 'Members / role',
@@ -808,11 +831,12 @@ const List<EntityPassport> allEntityPassports = [
       sourceName: 'Bundled editions, topic GK',
     ),
     headquarters: PassportField(
-      labelEn: 'Headquarters',
-      labelBn: 'সদর দপ্তর',
-      valueEn: null,
-      valueBn: null,
-      sourceName: '',
+      labelEn: 'Contact address',
+      labelBn: 'যোগাযোগের ঠিকানা',
+      valueEn: 'Plot F 1/A, Agargaon, Sher-e-Bangla Nagar, Dhaka 1207',
+      valueBn: 'প্লট এফ ১/এ, আগারগাঁও, শেরেবাংলা নগর, ঢাকা ১২০৭',
+      sourceName: 'National Board of Revenue · 2026-12-22',
+      sourceUrl: 'https://nbr.gov.bd/about-us/nbr-officers-list/index.php',
     ),
     membersOrRole: PassportField(
       labelEn: 'Members / role',
@@ -851,11 +875,12 @@ const List<EntityPassport> allEntityPassports = [
       sourceName: 'Bundled editions, institutions sections',
     ),
     headquarters: PassportField(
-      labelEn: 'Headquarters',
-      labelBn: 'সদর দপ্তর',
-      valueEn: null,
-      valueBn: null,
-      sourceName: '',
+      labelEn: 'Contact address',
+      labelBn: 'যোগাযোগের ঠিকানা',
+      valueEn: 'DSE Tower, Plot 46, Road 21, Nikunja-2, Dhaka 1229',
+      valueBn: 'ডিএসই টাওয়ার, প্লট ৪৬, রোড ২১, নিকুঞ্জ-২, ঢাকা ১২২৯',
+      sourceName: 'Dhaka Stock Exchange · 2026-12-22',
+      sourceUrl: 'https://www.dse.com.bd/contact',
     ),
     membersOrRole: PassportField(
       labelEn: 'Members / role',
@@ -910,13 +935,22 @@ const List<Map<String, String>> passportsNotBuilt = [
         'verify from. Needs a Banglapedia / university source.',
   },
   {
-    'entity': 'UNHCR (United Nations High Commissioner for Refugees)',
-    'why': 'Founded 1950 / HQ Geneva is standard GK but was not '
-        'web-checked in this pass; the editions carry no year or HQ.',
-  },
-  {
     'entity': 'International Development Association (IDA)',
     'why': 'Founded 1960 / HQ Washington D.C. is standard GK but was '
         'not web-checked in this pass; the editions carry no year.',
   },
 ];
+
+
+List<EntityPassport> relatedPassports(ref.ReferenceIndex index) {
+  final ids = index.matched.map((t) => t['entity']).toSet();
+  if (index.matched.any((t) => t['id'] == 'finance')) {
+    ids.addAll(['world-bank', 'imf']);
+  }
+  return [
+    for (final p in allEntityPassports)
+      if (ids.contains(p.id) ||
+          [p.nameEn, p.nameBn, ...p.aliases].where((s) => s.trim().length > 1).any(index.mentions))
+        p,
+  ];
+}

@@ -20,6 +20,8 @@
 /// side padding 20, section gap 30. Dark mode matches the structure.
 library;
 
+import '../data/twin_compare.dart';
+import '../widgets/compare_view.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -1473,6 +1475,7 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
       // _dnaBlock. The evidence button stays here, above the tiles.
       const SizedBox(height: AppSpacing.s20),
       _ViewEvidenceButton(story: story, state: _state),
+      _relatedReading(),
       StudySession(
         key: ValueKey('study-${edition.date}-${story.id}-$newsLang'),
         story: story,
@@ -2137,6 +2140,47 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
   /// opening one never closes another. The lead (meta + headline +
   /// one-liner) is NOT repeated here: the 30s capsule above already
   /// shows it, so the one-liner stays a single widget on the page.
+  Widget _relatedReading() {
+    final refs = _story.references;
+    final passports = relatedPassports(refs);
+    final bn = _state.lang == 'bn';
+    if (refs.matched.isEmpty && passports.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.s16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(bn ? 'খবরের পটভূমি' : 'Background reading', style: AppType.title),
+        for (final topic in refs.matched)
+          Builder(builder: (context) {
+            final pair = referenceTwin(topic).content;
+            return ExpansionTile(
+              key: PageStorageKey('compare-${_edition.date}-${_story.id}-${topic['id']}'),
+              tilePadding: EdgeInsets.zero,
+              leading: const Icon(Icons.compare_arrows),
+              title: Text(bn ? '${pair.a.nameBn} ও ${pair.b.nameBn}' : '${pair.a.nameEn} vs ${pair.b.nameEn}'),
+              subtitle: Text(bn ? 'পাশাপাশি তুলনা' : 'Twin Compare'),
+              children: [CompareView(content: pair, decisiveLabel: bn ? 'মূল পার্থক্য' : 'Key difference')],
+            );
+          }),
+        Wrap(spacing: AppSpacing.s8, children: [
+          if (_story.knowledgeMap?.nodes.isNotEmpty == true)
+            TextButton.icon(icon: const Icon(Icons.hub_outlined),
+              label: Text(bn ? 'জ্ঞান মানচিত্র' : 'Knowledge Map'),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => KnowledgeMapScreen(edition:_edition, story:_story, state:_state)))),
+          if (_story.timeline.isNotEmpty)
+            TextButton.icon(icon: const Icon(Icons.timeline),
+              label: Text(bn ? 'সময়রেখা' : 'Event Timeline'),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => EventTimelineScreen(edition:_edition, story:_story, state:_state)))),
+          for (final p in passports)
+            TextButton.icon(icon: const Icon(Icons.book_outlined),
+              label: Text(bn ? p.nameBn : p.nameEn),
+              onPressed: () => _openPassportSheet(context, p.id)),
+        ]),
+      ]),
+    );
+  }
+
   Widget _deepDisclosures(StoryLayout layout) {
     final story = _story;
     final edition = _edition;
@@ -2154,6 +2198,7 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: AppSpacing.s24),
+        _relatedReading(),
         if (layout.tiles.isNotEmpty)
           NirjasAccordion(
             title: _state.t('remember'),
@@ -2174,92 +2219,100 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
               ],
             ),
           ),
-        if (layout.bullets.isNotEmpty) const SizedBox(height: AppSpacing.s12),
-        NirjasAccordion(
-          title: _state.t('whatHappened'),
-          tag: lang == 'bn' ? 'ঘটনা' : 'Events',
-          fill: NirjasFill.sky,
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = 0; i < layout.bullets.length; i++)
-                Padding(
-                  padding: EdgeInsets.only(
-                    bottom: i < layout.bullets.length - 1 ? AppSpacing.s8 : 0,
+        if (layout.bullets.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.s12),
+          NirjasAccordion(
+            title: _state.t('whatHappened'),
+            tag: lang == 'bn' ? 'ঘটনা' : 'Events',
+            fill: NirjasFill.sky,
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < layout.bullets.length; i++)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: i < layout.bullets.length - 1 ? AppSpacing.s8 : 0,
+                    ),
+                    child: _LinkedBulletRow(
+                      text: layout.bullets[i],
+                      lang: newsLang,
+                      style: AppType.storyBody.copyWith(color: ink),
+                      accent: accent,
+                      linkIndex: _linkIndex,
+                      onWordTap: _onWordTap,
+                    ),
                   ),
-                  child: _LinkedBulletRow(
-                    text: layout.bullets[i],
-                    lang: newsLang,
-                    style: AppType.storyBody.copyWith(color: ink),
-                    accent: accent,
-                    linkIndex: _linkIndex,
-                    onWordTap: _onWordTap,
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
-        if (layout.whySentence != null) const SizedBox(height: AppSpacing.s12),
-        NirjasAccordion(
-          title: _state.t('whyItMatters'),
-          tag: lang == 'bn' ? 'গুরুত্ব' : 'Why',
-          fill: NirjasFill.sand,
-          body: Text(
-            storyDigits(layout.whySentence!, newsLang),
-            textAlign: TextAlign.justify,
-            style: AppType.storyBody.copyWith(color: ink),
+        ],
+        if (layout.whySentence != null) ...[
+          const SizedBox(height: AppSpacing.s12),
+          NirjasAccordion(
+            title: _state.t('whyItMatters'),
+            tag: lang == 'bn' ? 'গুরুত্ব' : 'Why',
+            fill: NirjasFill.sand,
+            body: Text(
+              storyDigits(layout.whySentence!, newsLang),
+              textAlign: TextAlign.justify,
+              style: AppType.storyBody.copyWith(color: ink),
+            ),
           ),
-        ),
-        if (layout.qa.isNotEmpty) const SizedBox(height: AppSpacing.s12),
-        NirjasAccordion(
-          title: _state.t('examAppearance'),
-          tag: 'BCS',
-          fill: NirjasFill.blush,
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = 0; i < layout.qa.length; i++) ...[
-                _QaRow(
-                    pair: layout.qa[i],
-                    lang: newsLang,
-                    ink: ink,
-                    accent: textAccent),
-                if (i < layout.qa.length - 1) ...[
-                  const SizedBox(height: AppSpacing.s12),
-                  Container(height: 1, color: hairline),
-                  const SizedBox(height: AppSpacing.s12),
+        ],
+        if (layout.qa.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.s12),
+          NirjasAccordion(
+            title: _state.t('examAppearance'),
+            tag: 'BCS',
+            fill: NirjasFill.blush,
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < layout.qa.length; i++) ...[
+                  _QaRow(
+                      pair: layout.qa[i],
+                      lang: newsLang,
+                      ink: ink,
+                      accent: textAccent),
+                  if (i < layout.qa.length - 1) ...[
+                    const SizedBox(height: AppSpacing.s12),
+                    Container(height: 1, color: hairline),
+                    const SizedBox(height: AppSpacing.s12),
+                  ],
                 ],
               ],
-            ],
+            ),
           ),
-        ),
-        if (layout.cloze.isNotEmpty) const SizedBox(height: AppSpacing.s12),
-        NirjasAccordion(
-          title: _state.t('selfTest'),
-          tag: lang == 'bn' ? 'যাচাই' : 'Check',
-          fill: NirjasFill.sand,
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = 0; i < layout.cloze.length; i++)
-                Padding(
-                  padding: EdgeInsets.only(
-                    bottom: i < layout.cloze.length - 1 ? AppSpacing.s12 : 0,
+        ],
+        if (layout.cloze.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.s12),
+          NirjasAccordion(
+            title: _state.t('selfTest'),
+            tag: lang == 'bn' ? 'যাচাই' : 'Check',
+            fill: NirjasFill.sand,
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < layout.cloze.length; i++)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: i < layout.cloze.length - 1 ? AppSpacing.s12 : 0,
+                    ),
+                    child: _ClozeCard(
+                      card: layout.cloze[i],
+                      index: i,
+                      revealed: _revealed.contains(i),
+                      onReveal: () => setState(() => _revealed.add(i)),
+                      editionDate: edition.date,
+                      storyId: story.id,
+                      state: _state,
+                      lang: newsLang,
+                    ),
                   ),
-                  child: _ClozeCard(
-                    card: layout.cloze[i],
-                    index: i,
-                    revealed: _revealed.contains(i),
-                    onReveal: () => setState(() => _revealed.add(i)),
-                    editionDate: edition.date,
-                    storyId: story.id,
-                    state: _state,
-                    lang: newsLang,
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: AppSpacing.s16),
         _FullSummary(
           layout: layout,

@@ -1,16 +1,8 @@
-/// Shared, in-memory Entity Passport stamp book (merge wiring,
-/// 2026-11-27).
-///
-/// ONE book for the whole app: the story page's passport cards and
-/// the Learn / Progress stamp-book entries all stamp into this one
-/// instance, so a stamp earned on a story shows up in the book.
-///
-/// FOLLOW-UP (persistence): stamps live only in memory for now.
-/// `AppState` has no `passportStamps` yet, so stamps are lost when
-/// the app restarts. When that field lands, point this at it instead
-/// of this in-memory book — do not invent a second store.
+/// A single local revision book shared by story and progress screens.
 library;
 
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 
 import '../data/entity_passports.dart';
@@ -20,6 +12,25 @@ import 'entity_passport_card.dart';
 import 'nirjas_header.dart';
 
 final PassportStampBook sharedStampBook = PassportStampBook();
+
+Future<void> restoreStampBook({PassportStampBook? book}) async {
+  const key = 'passport_stamps_v1';
+  final target = book ?? sharedStampBook;
+  final prefs = await SharedPreferences.getInstance();
+  target.onChanged = (values) async {
+    try {
+      await prefs.setString(key, jsonEncode(values));
+    } catch (_) {
+      // Retain this session's stamps even when device storage is full.
+    }
+  };
+  try {
+    final values = jsonDecode(prefs.getString(key) ?? '{}');
+    if (values is Map) target.restore(values);
+  } on FormatException {
+    // Ignore a damaged book without blocking edition loading.
+  }
+}
 
 /// Minimal entry-point screen for the stamp book: the builder
 /// supplied [StampBookView] (a widget, not a screen), so this thin

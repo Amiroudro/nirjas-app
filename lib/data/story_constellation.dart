@@ -624,7 +624,8 @@ StoryConstellation buildConstellation(
         : graphLinkTypeForEdgeKind(best.kind);
     String? explanation;
     var source = GraphExplanationSource.none;
-    if (best != null && best.labelBn.trim().isNotEmpty) {
+    if (best != null && best.labelBn.trim().isNotEmpty &&
+        !(best.labelBn == 'তুলনা' && node.detail != null)) {
       explanation = best.labelBn.trim();
       source = GraphExplanationSource.edgeLabel;
     } else if (node.detail != null && node.detail!.trim().isNotEmpty) {

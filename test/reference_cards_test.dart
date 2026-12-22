@@ -213,12 +213,13 @@ void main() {
   });
 
   group('Entity Passport (data)', () {
-    test('15 passports built', () {
-      expect(allEntityPassports.length, 15);
+    test('28 distinct passports built', () {
+      expect(allEntityPassports.length, 28);
+      expect(allEntityPassports.map((p) => p.id).toSet(), hasLength(28));
     });
 
     test('every passport has at least one verified field with a named '
-        'source; 12 of 15 also carry a web source', () {
+        'source; each also carries a web source', () {
       for (final p in allEntityPassports) {
         expect(
           p.fields.any((f) => f.verified && f.sourceName.trim().isNotEmpty),
@@ -226,12 +227,7 @@ void main() {
           reason: 'passport ${p.id}',
         );
       }
-      // UGC, NBR and DSE are edition-sourced only (no web URL was
-      // verified for them); the other 12 anchor to a checkable URL.
-      expect(
-        allEntityPassports.where((p) => p.hasWebSource).length,
-        12,
-      );
+      expect(allEntityPassports.every((p) => p.hasWebSource), isTrue);
     });
 
     test('every verified field names its source', () {
@@ -245,42 +241,31 @@ void main() {
       }
     });
 
-    test('6 fields are fully marked unverified', () {
-      expect(totalUnverifiedPassportFields, 6);
-      final byId = {
-        for (final p in allEntityPassports) p.id: p.unverifiedFields,
+    test('formerly missing fields are backed by institutional sources', () {
+      expect(totalUnverifiedPassportFields, 0);
+      final byId = {for (final p in allEntityPassports) p.id: p};
+      final checks = {
+        byId['unfccc']!.membersOrRole: 'unfccc.int',
+        byId['icj']!.bangladeshLink: 'api.icj-cij.org',
+        byId['bgmea']!.founded: 'www.bgmea.com.bd',
+        byId['ugc']!.headquarters: 'upms.ugc.gov.bd',
+        byId['nbr']!.headquarters: 'nbr.gov.bd',
+        byId['dse']!.headquarters: 'www.dse.com.bd',
       };
-      expect(byId['unfccc'], contains('Members / role'));
-      expect(byId['icj'], contains('Bangladesh link'));
-      expect(byId['bgmea'], contains('Founded'));
-      expect(byId['ugc'], contains('Headquarters'));
-      expect(byId['nbr'], contains('Headquarters'));
-      expect(byId['dse'], contains('Headquarters'));
+      for (final entry in checks.entries) {
+        expect(entry.key.verified, isTrue);
+        expect(Uri.parse(entry.key.sourceUrl!).host, entry.value);
+      }
+      expect(byId['bgmea']!.founded.labelEn, contains('reported by BGMEA'));
     });
 
-    test('membership counts with conflicting sources are flagged, '
-        'not shown as fact', () {
-      final imf =
-          allEntityPassports.firstWhere((p) => p.id == 'imf');
-      expect(imf.membersOrRole.valueEn, contains('not verified'));
-      final who =
-          allEntityPassports.firstWhere((p) => p.id == 'who');
-      expect(who.membersOrRole.valueEn, contains('not verified'));
-      final adb =
-          allEntityPassports.firstWhere((p) => p.id == 'adb');
-      expect(adb.membersOrRole.valueEn, contains('not verified'));
-      final icj =
-          allEntityPassports.firstWhere((p) => p.id == 'icj');
-      expect(icj.membersOrRole.valueEn, contains('not verified'));
-    });
-
-    test('BGMEA founding year is unverified (1977 vs 1983 conflict)',
-        () {
-      final bgmea =
-          allEntityPassports.firstWhere((p) => p.id == 'bgmea');
-      expect(bgmea.founded.verified, isFalse);
-      expect(bgmea.founded.valueEn, isNull);
-      expect(bgmea.headquarters.verified, isTrue);
+    test('membership milestones, institutional roles and composition', () {
+      final byId = {for (final p in allEntityPassports) p.id: p};
+      expect(byId['imf']!.membersOrRole.valueEn, contains('191st'));
+      expect(byId['imf']!.membersOrRole.valueEn, contains('2024'));
+      expect(byId['who']!.membersOrRole.labelEn, 'Role');
+      expect(byId['adb']!.membersOrRole.valueEn, contains('69 members'));
+      expect(byId['icj']!.membersOrRole.valueEn, contains('15 judges'));
     });
 
     test('findPassport matches Bengali and English institution names',
@@ -311,14 +296,21 @@ void main() {
     testWidgets('unverified field shows the marker, never a guessed year',
         (tester) async {
       final book = PassportStampBook();
-      final bgmea =
-          allEntityPassports.firstWhere((p) => p.id == 'bgmea');
+      // Keep the unknown-field UI under test independently of live data.
+      final known = allEntityPassports.first;
+      final incomplete = EntityPassport(
+        id: 'fixture', nameEn: 'Example', nameBn: 'উদাহরণ',
+        kind: 'organisation', checkedOn: '2026-12-22',
+        founded: const PassportField(labelEn: 'Founded', labelBn: 'প্রতিষ্ঠা'),
+        headquarters: known.fields.first, membersOrRole: known.fields.first,
+        bangladeshLink: known.fields.first,
+      );
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: SingleChildScrollView(
               child: EntityPassportCard(
-                passport: bgmea,
+                passport: incomplete,
                 book: book,
                 lang: 'en',
               ),

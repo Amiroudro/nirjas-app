@@ -19,6 +19,7 @@
 /// labelled SAMPLE. Data & Stats (screen 14) is unchanged below.
 library;
 
+import '../widgets/reference_link.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -118,17 +119,6 @@ class _KnowledgeMapScreenState extends State<KnowledgeMapScreen> {
         add(term.term, 'term');
       }
     }
-    if (out.isEmpty) {
-      for (final label in [
-        'ঘূর্ণিঝড় সতর্কতা',
-        'আবহাওয়া অধিদপ্তর',
-        'উপকূলীয় জেলা',
-        'প্রস্তুতি ও ব্যবস্থাপনা',
-        'জলবায়ু পরিবর্তন',
-      ]) {
-        add(label, 'sample');
-      }
-    }
     return out.take(7).toList();
   }
 
@@ -145,7 +135,7 @@ class _KnowledgeMapScreenState extends State<KnowledgeMapScreen> {
       widget.story.knowledgeMap != null &&
       widget.story.knowledgeMap!.nodes.isNotEmpty;
 
-  bool get _isSample => !_hasRealMap && widget.story.learningModule == null;
+
 
   Set<String> _relatedIds(String id) {
     final related = <String>{id};
@@ -306,12 +296,7 @@ class _KnowledgeMapScreenState extends State<KnowledgeMapScreen> {
                   ],
                   if (node.sourceName != null) ...[
                     const SizedBox(height: AppSpacing.s8),
-                    Text(
-                      'উৎস: ${node.sourceName}',
-                      style: AppType.caption.copyWith(
-                        color: AppColors.secondaryFor(brightness),
-                      ),
-                    ),
+                    ReferenceLink(node.sourceName!, node.sourceUrl),
                   ],
                   const SizedBox(height: AppSpacing.s16),
                   NirjasButton(
@@ -338,6 +323,10 @@ class _KnowledgeMapScreenState extends State<KnowledgeMapScreen> {
     final listView =
         _viewTouched ? _listView : presentation.defaultView == 'index';
     final nodes = _nodes;
+    if (nodes.isEmpty) {
+      return Scaffold(appBar: AppBar(title: Text(lang == 'bn' ? 'জ্ঞান মানচিত্র' : 'Knowledge Map')),
+        body: Center(child: Text(lang == 'bn' ? 'এই খবরে প্রাসঙ্গিক তথ্য পাওয়া যায়নি।' : 'No related concepts found for this story.')));
+    }
     final edges = _edges;
     final centreLabel = story.category.isNotEmpty ? story.category : 'বাংলাদেশ';
     return Scaffold(
@@ -414,40 +403,9 @@ class _KnowledgeMapScreenState extends State<KnowledgeMapScreen> {
                 _EdgeLegend(),
               ],
               const SizedBox(height: AppSpacing.s16),
-              if (_isSample)
-                NirjasBlock(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'নমুনা মানচিত্র',
-                              style: AppType.bodyStrong.copyWith(
-                                color: AppColors.inkFor(
-                                    Theme.of(context).brightness),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SampleBadge(),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.s6),
-                      Text(
-                        'এই খবরের জ্ঞান মানচিত্রের যাচাই করা তথ্য এখনও পাওয়া যায়নি, তাই বোর্ডের নমুনা নোড দেখানো হয়েছে।',
-                        style: AppType.bodySmall.copyWith(
-                            color:
-                                AppColors.inkFor(Theme.of(context).brightness),
-                            height: 1.65),
-                      ),
-                    ],
-                  ),
-                )
-              else if (_hasRealMap)
+              if (_hasRealMap)
                 Text(
-                  'নোডগুলো এই খবরের জ্ঞান মানচিত্র থেকে নেওয়া, যাচাই করা উৎস থেকে সংগ্রহ করা বিষয়, প্রতিষ্ঠান, কারণ ও প্রভাব।',
+                  lang == 'bn' ? 'ব্যাখ্যা ও উৎস দেখতে একটি বিষয় বেছে নিন।' : 'Select a concept to see its explanation and source.',
                   style: AppType.bodySmall.copyWith(
                       color: AppColors.inkFor(Theme.of(context).brightness),
                       height: 1.65),

@@ -63,6 +63,7 @@
 library;
 
 import '../models.dart';
+import 'reference_index.dart' as ref;
 
 /// Where a claim came from — kept on the claim so any claim can be
 /// traced back to the exact field that produced it.
@@ -194,6 +195,9 @@ class ClaimAnatomyClaim {
   });
 
   /// True when at least one confirming document is on record.
+  /// Related reading is never a document supporting this claim.
+  ref.RowData? get background => ref.ReferenceIndex([text]).matched.firstOrNull;
+
   bool get hasSource => documents.isNotEmpty;
 
   /// True only when the sources mark this claim as interpretation

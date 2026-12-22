@@ -9,7 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'reference_link.dart';
 
 import '../data/twin_compare.dart';
 import 'app_theme.dart';
@@ -187,46 +187,7 @@ class _SideCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.s6),
           ],
           const SizedBox(height: AppSpacing.s4),
-          _SourceLink(side: side),
-        ],
-      ),
-    );
-  }
-}
-
-class _SourceLink extends StatelessWidget {
-  final CompareSide side;
-
-  const _SourceLink({required this.side});
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return InkWell(
-      onTap: () async {
-        final uri = Uri.tryParse(side.sourceUrl);
-        if (uri != null) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
-        }
-      },
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.open_in_new,
-            size: 14,
-            color: AppColors.accentFor(brightness),
-          ),
-          const SizedBox(width: AppSpacing.s4),
-          Expanded(
-            child: Text(
-              side.sourceName,
-              style: AppType.caption.copyWith(
-                color: AppColors.inkFor(brightness),
-                backgroundColor: AppColors.skyFor(brightness),
-              ),
-            ),
-          ),
+          ReferenceLink(side.sourceName, side.sourceUrl),
         ],
       ),
     );

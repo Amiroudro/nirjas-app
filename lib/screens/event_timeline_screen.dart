@@ -34,6 +34,7 @@
 /// category, other editions) are kept below the timeline.
 library;
 
+import '../widgets/reference_link.dart';
 import 'package:flutter/material.dart';
 
 import '../data/link_index.dart';
@@ -65,9 +66,6 @@ const Map<String, Map<String, String>> _copy = {
     'compareHint': 'তুলনা করতে দুটি ধাপে ট্যাপ করুন।',
     'compareUnverified':
         'যাচাই করা যায়নি। দুটি তারিখের তুলনা করতে কমপক্ষে দুটি যাচাই করা ধাপ লাগে, এই খবরে তা নেই।',
-    'sampleTitle': 'খবরের ধারাবাহিক ধাপ',
-    'sampleBody':
-        'এই খবরের দিন-তারিখ ধরে ধাপে ধাপে কী ঘটেছে, তার যাচাই করা তথ্য এখনও পাওয়া যায়নি, তাই বোর্ডের নমুনা ধাপ এখানে দেখানো হয়েছে।',
     'verifiedNote':
         'যাচাই করা উৎস থেকে নেওয়া। প্রতিটি ধাপের উৎসের নাম দেওয়া আছে। ধাপে ট্যাপ করলে কেন গুরুত্বপূর্ণ তা খুলবে।',
     'relatedTitle': 'একই বিষয়ের আগের খবর',
@@ -115,9 +113,6 @@ const Map<String, Map<String, String>> _copy = {
     'compareHint': 'Tap two steps to compare them.',
     'compareUnverified':
         'Could not verify. Comparing two dates needs at least two verified steps, and this story has none.',
-    'sampleTitle': 'The story in steps',
-    'sampleBody':
-        'No verified step-by-step account of this story is available yet, so the board sample step is shown here.',
     'verifiedNote':
         'Taken from verified sources. Every step names its source. Tap a step to see why it matters.',
     'relatedTitle': 'Earlier stories on this topic',
@@ -650,35 +645,6 @@ class _EventTimelineScreenState extends State<EventTimelineScreen> {
                             currentEdition: edition,
                             currentStory: story,
                           ),
-                          const SizedBox(height: AppSpacing.s12),
-                          NirjasReadingBlock(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        _t(widget.state, 'sampleTitle'),
-                                        style: AppType.bodyStrong.copyWith(
-                                          color: ink,
-                                        ),
-                                      ),
-                                    ),
-                                    const SampleBadge(),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpacing.s8),
-                                Text(
-                                  _t(widget.state, 'sampleBody'),
-                                  textAlign: TextAlign.justify,
-                                  style: AppType.caption.copyWith(
-                                    color: muted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                         ] else ...[
                           Text(
                             _t(widget.state, 'verifiedNote'),
@@ -697,12 +663,15 @@ class _EventTimelineScreenState extends State<EventTimelineScreen> {
                               ),
                               child: _TimelineCard(
                                 date: _bnDate(events[i].date, lang),
-                                title: events[i].titleBn.isNotEmpty
+                                title: lang != 'bn' && (events[i].titleEn?.isNotEmpty ?? false)
+                                    ? events[i].titleEn!
+                                    : events[i].titleBn.isNotEmpty
                                     ? events[i].titleBn
                                     : (events[i].titleEn ?? ''),
                                 subtitle: events[i].sourceName ?? '',
                                 category: events[i].category,
                                 sourceName: events[i].sourceName,
+                                sourceUrl: events[i].sourceUrl,
                                 isCurrent: i == events.length - 1,
                                 expanded: _expanded.contains(i),
                                 deep: _deep.contains(i),
@@ -994,6 +963,7 @@ class _TimelineCard extends StatelessWidget {
   final String subtitle;
   final String? category;
   final String? sourceName;
+  final String? sourceUrl;
   final bool isCurrent;
   final bool expanded;
   final bool deep;
@@ -1021,6 +991,7 @@ class _TimelineCard extends StatelessWidget {
     required this.subtitle,
     required this.category,
     required this.sourceName,
+    this.sourceUrl,
     required this.isCurrent,
     required this.expanded,
     required this.deep,
@@ -1115,13 +1086,7 @@ class _TimelineCard extends StatelessWidget {
                             ),
                           if (sourceName != null &&
                               sourceName!.trim().isNotEmpty)
-                            // The source name can be a long headline:
-                            // a wrapping tag, not the single-line
-                            // NirjasTag (which would ellipsis it).
-                            _WrapTag(
-                              label: sourceName!,
-                              fill: NirjasFill.sky,
-                            ),
+                            ReferenceLink(sourceName!, sourceUrl),
                           if (compareMode && picked)
                             NirjasTag(
                               label: _t(state, 'pickedTag'),
@@ -1302,49 +1267,6 @@ class _TimelineCard extends StatelessWidget {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// A wrapping tag: the same pill, 2 px ink stroke and category
-/// fill as [NirjasTag], but the label wraps instead of ellipsising.
-/// Used where the label is content (a source name) rather than a
-/// short fixed label.
-class _WrapTag extends StatelessWidget {
-  final String label;
-  final NirjasFill fill;
-
-  const _WrapTag({required this.label, required this.fill});
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final ink = AppColors.inkFor(brightness);
-    final fillColor = switch (fill) {
-      NirjasFill.surface => brightness == Brightness.dark
-          ? AppColors.darkSurface
-          : AppColors.surface,
-      NirjasFill.sage =>
-        brightness == Brightness.dark ? AppColors.darkSage : AppColors.sage,
-      NirjasFill.sky =>
-        brightness == Brightness.dark ? AppColors.darkSky : AppColors.sky,
-      NirjasFill.sand =>
-        brightness == Brightness.dark ? AppColors.darkSand : AppColors.sand,
-      NirjasFill.blush =>
-        brightness == Brightness.dark ? AppColors.darkBlush : AppColors.blush,
-    };
-    // Neobrutalist tag: the kit's pill — flat fill, 2px ink border.
-    return AppSurface(
-      role: SurfaceRole.chip,
-      color: fillColor,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s12,
-        vertical: AppSpacing.s4,
-      ),
-      child: Text(
-        label,
-        style: AppType.label.copyWith(color: ink),
       ),
     );
   }

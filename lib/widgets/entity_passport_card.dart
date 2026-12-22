@@ -21,6 +21,7 @@
 /// table.
 library;
 
+import 'reference_link.dart';
 import 'package:flutter/material.dart';
 
 import '../data/entity_passports.dart';
@@ -215,10 +216,7 @@ class _PassportFieldRow extends StatelessWidget {
                   ),
           ),
           if (field.verified && field.sourceName.isNotEmpty)
-            Text(
-              '${_pc(lang, 'source')}: ${field.sourceName}',
-              style: AppType.label.copyWith(height: 1.5, color: secondary),
-            ),
+            ReferenceLink(field.sourceName, field.sourceUrl),
         ],
       ),
     );

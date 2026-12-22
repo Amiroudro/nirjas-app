@@ -8,26 +8,16 @@
 /// statements (one about each of two chain nodes), so the correct
 /// option is only findable by checking BOTH links at once.
 ///
-/// VERIFIED-ONLY RULE: every node is built ONLY from the story's own
-/// `learning_module.topic_gk` (intro / facts / distinctions / sources),
-/// its `extra_knowledge` terms, and its `knowledge_map` nodes. No fact,
-/// date, or number is ever invented. A story whose `topic_gk` is too
-/// thin gets NO chain rather than a made-up one.
-///
-/// This file mirrors `engine-v2/concept_chains.py` exactly (same
-/// eligibility rules, denylist, 2-node / 3-node split, quiz and bridge
-/// rules) so the app can build chains at runtime from the bundled
-/// editions and the engine can attach them to future editions. The
-/// only deliberate difference is the shuffle seed: Dart has no
-/// sha256 without a new package, so a stable djb2 hash seeds the RNG
-/// instead — the rules are the same, only which letter is correct on
-/// a given question may differ from the Python output.
+/// Curated chains have priority. Matched reference pairs supply sourced
+/// nodes and drills offline. The edition-based builder remains the fallback.
 ///
 /// Models live HERE, not in `lib/models.dart` (another builder owns
 /// that file; the coordinator wires this section into the story page).
 library;
 
 import 'dart:math';
+
+import 'reference_index.dart' as ref;
 
 import '../models.dart';
 import 'link_index.dart';
@@ -370,6 +360,11 @@ class ConceptChainBuilder {
   /// separate from the builder so tests and the staged audit can
   /// report the reason without rebuilding.
   static String? noChainReason(Story story) {
+    if (story.references.matched.isNotEmpty) return null;
+    return _editionChainReason(story);
+  }
+
+  static String? _editionChainReason(Story story) {
     final gk = story.learningModule?.topicGk;
     if (gk == null) return 'no topic_gk';
     if ((gk.intro ?? '').trim().isEmpty) return 'no intro';
@@ -384,7 +379,7 @@ class ConceptChainBuilder {
   static List<_Candidate> _candidates(Story story) {
     final lm = story.learningModule;
     final out = <_Candidate>[];
-    final km = story.knowledgeMap;
+    final km = story.authoredMap;
     if (km != null) {
       for (final node in km.nodes) {
         if (node.kind == 'concept' ||
@@ -589,6 +584,54 @@ class ConceptChainBuilder {
     final storyKey = '$editionDate:${story.id}';
     final curated = _curatedChains[storyKey];
     if (curated != null) return curated;
+    final matches = story.references.matched;
+    if (matches.isNotEmpty && _editionChainReason(story) != null) {
+      final topic = matches.first;
+      final sides = ref.pair(topic);
+      final nodes = <ConceptNode>[];
+      for (final side in sides) {
+        final source = ref.source(side['src']);
+        final other = sides.first == side ? sides.last : sides.first;
+        nodes.add(ConceptNode(
+          id: "$storyKey:ref-${topic['id']}-${nodes.length}",
+          nameEn: side['en'],
+          nameBn: side['bn'],
+          summary: topic['contrast'],
+          facts: [
+            for (final fact in side['facts'])
+              ConceptFact(text: fact, sourceName: source.first, sourceUrl: source.last),
+          ],
+          syllabusTopic: story.syllabusTopic ?? story.category,
+          marksBucket: story.marksBucket ?? '',
+          sourceName: source.first,
+          sourceUrl: source.last,
+          linkedNodeLabel: other['bn'],
+          relatedStoryKeys: [
+            for (final edition in allEditions)
+              for (final candidate in edition.stories)
+                if (candidate != story &&
+                    candidate.references.matched.contains(topic) &&
+                    '${edition.date}:${candidate.id}' != storyKey)
+                  '${edition.date}:${candidate.id}',
+          ].take(4).toList(),
+        ));
+      }
+      final pool = <(String,String)>[
+        for (final other in ref.topics)
+          if (!matches.contains(other))
+            for (final side in ref.pair(other))
+              ('reference', side['facts'][0] as String),
+      ]..shuffle(Random(_stableSeed(storyKey)));
+      return ConceptChain(
+        storyKey: storyKey, editionDate: editionDate,
+        storyId: story.id, headline: story.headline, nodes: nodes,
+        quizzes: {
+          for (final node in nodes)
+            node.id: _buildQuiz(node, pool, story.category, storyKey),
+        },
+        bridges: _buildBridges(nodes, pool, story.category, storyKey),
+      );
+    }
     final gk = story.learningModule?.topicGk;
     if (gk == null) return null;
     final intro = (gk.intro ?? '').trim();

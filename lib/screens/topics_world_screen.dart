@@ -22,6 +22,7 @@
 /// hidden.
 library;
 
+import '../widgets/reference_link.dart';
 import 'package:flutter/material.dart';
 
 import '../data/sections.dart';
@@ -363,40 +364,32 @@ class WorldExplorerScreen extends StatefulWidget {
 
 class _WorldExplorerScreenState extends State<WorldExplorerScreen> {
   int _region = 0;
-  static const _regions = ['বিশ্ব', 'এশিয়া', 'ইউরোপ', 'আমেরিকা'];
+  String? _place;
+  static const _regions = ['বিশ্ব', 'এশিয়া', 'ইউরোপ', 'আমেরিকা', 'আফ্রিকা', 'ওশেনিয়া'];
+  static const _areas = ['World','Asia','Europe','Americas','Africa','Oceania'];
 
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
     final lang = state.lang;
-    var world = allStories(state)
-        .where((e) => sectionFor(e.story.category) == 'World')
+    final regional = allStories(state)
+        .where((e) => sectionFor(e.story.category) == 'World' || e.story.references.international)
+        .where((e) => _region == 0 || e.story.references.regions.contains(_areas[_region]))
         .toList();
-    // Region is a soft filter on headline/summary keywords (real
-    // text only); no region field exists in the data.
-    if (_region == 1) {
-      world = world
-          .where((e) =>
-              '${e.story.headline} ${e.story.summary}'.contains('Asia') ||
-              '${e.story.headline} ${e.story.summary}'.contains('China') ||
-              '${e.story.headline} ${e.story.summary}'.contains('India'))
-          .toList();
-    } else if (_region == 2) {
-      world = world
-          .where((e) =>
-              '${e.story.headline} ${e.story.summary}'.contains('EU') ||
-              '${e.story.headline} ${e.story.summary}'.contains('Europe'))
-          .toList();
-    } else if (_region == 3) {
-      world = world
-          .where((e) =>
-              '${e.story.headline} ${e.story.summary}'.contains('US') ||
-              '${e.story.headline} ${e.story.summary}'.contains('America'))
-          .toList();
+    final counts = <String, int>{};
+    for (final item in regional) {
+      for (final name in item.story.references.placeLabels) {
+        counts[name] = (counts[name] ?? 0) + 1;
+      }
     }
+    final places = counts.keys.toList()..sort((a,b) {
+      final order = counts[b]!.compareTo(counts[a]!);
+      return order == 0 ? a.compareTo(b) : order;
+    });
+    final world = !counts.containsKey(_place) ? regional :
+        regional.where((item) => item.story.references.placeLabels.contains(_place)).toList();
     final featured = world.isEmpty ? null : world.first;
-    final regionLabels =
-        lang == 'bn' ? _regions : const ['World', 'Asia', 'Europe', 'America'];
+    final regionLabels = lang == 'bn' ? _regions : _areas;
     return Scaffold(
       appBar: NirjasAppBar(
           title: lang == 'bn' ? 'বিশ্ব অন্বেষণ' : 'World Explorer'),
@@ -410,7 +403,10 @@ class _WorldExplorerScreenState extends State<WorldExplorerScreen> {
             FilterChips(
               labels: regionLabels,
               selected: _region,
-              onSelected: (i) => setState(() => _region = i),
+              onSelected: (i) => setState(() {
+                _region = i;
+                _place = null;
+              }),
             ),
             const SizedBox(height: AppSpacing.s12),
             Expanded(
@@ -432,6 +428,24 @@ class _WorldExplorerScreenState extends State<WorldExplorerScreen> {
                       ),
                     ),
                   ),
+                  if (places.isNotEmpty)
+                    SizedBox(height: 60, child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
+                      itemCount: places.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.s8),
+                      itemBuilder: (_, i) {
+                        final name = places[i];
+                        return FilterChip(
+                          label: Text('$name · ${counts[name]}'),
+                          selected: name == _place,
+                          onSelected: (on) => setState(() => _place = on ? name : null),
+                        );
+                      },
+                    )),
+                  ReferenceLink(
+                    lang == 'bn' ? 'অঞ্চলভিত্তিক শ্রেণি · জাতিসংঘ M49' : 'Regional classification · UN M49',
+                    'https://unstats.un.org/unsd/methodology/m49/overview/'),
                   if (featured != null) ...[
                     const SizedBox(height: AppSpacing.s16),
                     Padding(

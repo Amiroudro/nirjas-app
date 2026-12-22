@@ -4,6 +4,7 @@
 /// Data: bundled edition JSONs (assets/editions/). No network at runtime.
 library;
 
+import 'widgets/passport_stamp_book.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -145,6 +146,7 @@ class _NirjasAppState extends State<NirjasApp> with WidgetsBindingObserver {
       await DailyNotificationService.instance.init();
       await LowDataService.instance.init();
       await _state.init();
+      await restoreStampBook();
       // M3 design profiles: wire appearance ownership, then load
       // (migrating P0/P1 customization on first M3 launch). The
       // default profile renders until load completes; a saved

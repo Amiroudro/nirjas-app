@@ -73,3 +73,7 @@ Companion repos:
   installing over the real app fails signature checks and uninstall-first
   destroys user progress.
 - Free-only: no paid APIs/hosting. No proprietary fonts.
+
+## Article knowledge links
+
+See [the 22 December 2026 upgrade notes](KNOWLEDGE_2026-12-22.md) for sources, feature changes, matching rules and replay results.

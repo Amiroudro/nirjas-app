@@ -20,6 +20,8 @@
 /// or a fill. All body text uses ink colours (≥ 4.5:1 on oat).
 library;
 
+import 'compare_view.dart';
+import '../data/twin_compare.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -182,6 +184,14 @@ class ClaimAnatomyCard extends StatelessWidget {
             t['claimWhat'] ?? 'What exactly',
             bodyText(claim.text),
           ),
+            if (claim.background case final topic?)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(lang == 'bn'
+                    ? 'প্রাসঙ্গিক ধারণা · দাবির প্রমাণ নয়'
+                    : 'Background only · separate from claim evidence'),
+                children: [CompareView(content: referenceTwin(topic).content)],
+              ),
           // 2. Who.
           row(
             t['claimWho'] ?? 'Who said it',

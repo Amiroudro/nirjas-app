@@ -8,6 +8,9 @@
 library;
 
 import 'data/study_brief.dart';
+import 'data/reference_index.dart' as ref;
+
+part 'data/story_links.dart';
 
 /// Returns [v] as a String, or null when [v] is null.
 String? asStr(dynamic v) {
@@ -1708,14 +1711,22 @@ class Story {
   /// Renovation fields (Editions 17–26, 2026-11-26). All optional:
   /// absent in older files, and the screens fall back to their
   /// previous real/sample content when a field is empty.
-  final List<TimelineEvent> timeline;
+  final List<TimelineEvent> _timeline;
+  List<TimelineEvent> get reportedTimeline => _timeline;
+  List<TimelineEvent> get timeline => _context.timeline;
   final List<StoryViewpoint> viewpoints;
   final OpinionComparison? opinionComparison;
-  final KnowledgeMap? knowledgeMap;
+  final KnowledgeMap? _map;
+  KnowledgeMap? get authoredMap => _map;
+  KnowledgeMap? get knowledgeMap => _context.map;
   final StoryChart? chart;
 
   /// UI Directions §2: "Learn the connection" prompts for this story.
-  final List<ConnectionPrompt> connectionPrompts;
+  final List<ConnectionPrompt> _prompts;
+  List<ConnectionPrompt> get connectionPrompts {
+    if (_prompts.isNotEmpty || knowledgeMap == null) return _prompts;
+    return _context.prompts;
+  }
 
   /// ADDENDUM §2 Exam Capsule (exam-shaped content of the layered
   /// reading, NOT a separate page): syllabus topic + marks bucket the
@@ -1731,7 +1742,16 @@ class Story {
   final String? examRelevanceWhy;
 
   /// Bengali overlay, if one was bundled for this edition.
-  BnStory? bn;
+  BnStory? _bn;
+  BnStory? get bn => _bn;
+  set bn(BnStory? value) {
+    _bn = value;
+    _links = null;
+  }
+  final List<String> _hints;
+  _StoryLinks? _links;
+  _StoryLinks get _context => _links ??= _StoryLinks(this);
+  ref.ReferenceIndex get references => _context.references;
 
   Story({
     required this.id,
@@ -1746,7 +1766,8 @@ class Story {
     this.keyPeople,
     this.figures,
     required this.sources,
-    this.bn,
+    BnStory? bn,
+    List<String> hints = const [],
     this.oneLiner,
     this.keyFacts = const [],
     this.whatHappened = const [],
@@ -1757,18 +1778,19 @@ class Story {
     this.studyBrief,
     this.learningModule,
     this.imageUrl,
-    this.timeline = const [],
+    List<TimelineEvent> timeline = const [],
     this.viewpoints = const [],
     this.opinionComparison,
-    this.knowledgeMap,
+    KnowledgeMap? knowledgeMap,
     this.chart,
-    this.connectionPrompts = const [],
+    List<ConnectionPrompt> connectionPrompts = const [],
     this.syllabusTopic,
     this.marksBucket,
     this.memoryHook,
     this.lastVerified,
     this.examRelevanceWhy,
-  });
+  }) : _bn = bn, _hints = hints, _timeline = timeline,
+       _map = knowledgeMap, _prompts = connectionPrompts;
 
   factory Story.fromJson(Map<String, dynamic> json) {
     final srcs = <SourceRef>[];
@@ -1811,6 +1833,10 @@ class Story {
               ? LearningModule.fromJson(
                   Map<String, dynamic>.from(json['learning_module'] as Map))
               : null,
+      hints: switch (json['knowledge_refs']) {
+        {'version': 1, 'topics': List ids} => ids.whereType<String>().take(3).toList(),
+        _ => const [],
+      },
       timeline: parseTimeline(json['timeline']),
       viewpoints: parseViewpoints(json['viewpoints']),
       opinionComparison: json['opinion_comparison'] is Map<String, dynamic>

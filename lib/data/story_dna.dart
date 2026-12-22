@@ -239,7 +239,7 @@ class StoryDna {
   /// (headlines / labels are not quotable statements).
   static List<String> splitSentences(String text) {
     final out = <String>[];
-    for (final part in text.split(RegExp(r'(?<=[.!?])\s+'))) {
+    for (final part in text.split(RegExp(r'(?<=[.!?।])\s+'))) {
       final s = part.trim().replaceAll(RegExp(r'\s+'), ' ');
       if (s.length >= 25) out.add(s);
     }
@@ -267,7 +267,7 @@ class StoryDna {
         if (f.value.trim().isNotEmpty) parts.add(f.value);
       }
     }
-    for (final event in story.timeline) {
+    for (final event in story.reportedTimeline) {
       if (event.whyBn != null && event.whyBn!.trim().isNotEmpty) {
         parts.add(event.whyBn!);
       }
@@ -365,7 +365,7 @@ class StoryDna {
       firstSteps.add(story.whatHappened.first);
       nextSteps.addAll(story.whatHappened.skip(1));
     }
-    final timelineSorted = [...story.timeline]
+    final timelineSorted = [...story.reportedTimeline]
       ..sort((a, b) => a.date.compareTo(b.date));
     for (final event in timelineSorted) {
       final title = (event.titleEn ?? event.titleBn).trim();
@@ -524,7 +524,7 @@ class StoryDna {
     }
     final people = <String>{
       ...LinkIndex.peopleOf(story),
-      for (final e in story.timeline) ...e.people,
+      for (final e in story.reportedTimeline) ...e.people,
     };
     for (final name in people) {
       add(
@@ -597,7 +597,7 @@ class StoryDna {
     // Places — timeline places only (no structured
     // countries/locations list exists in the data).
     final places = <String>{
-      for (final e in story.timeline) ...e.places,
+      for (final e in story.reportedTimeline) ...e.places,
     };
     for (final place in places) {
       add(
