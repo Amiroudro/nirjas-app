@@ -28,6 +28,37 @@ class MainActivity : FlutterActivity() {
         setupShareChannel(flutterEngine)
         setupTtsChannel(flutterEngine)
         setupProfilesChannel(flutterEngine)
+        setupMorningCheckChannel(flutterEngine)
+    }
+
+    // --- Stage 2 morning check (2026-12-21): arm/cancel the native
+    // JobScheduler job. No new dependency, no new user permission.
+    private val morningCheckChannel = "com.nirjas.app/morning_check"
+
+    private fun setupMorningCheckChannel(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, morningCheckChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "armMorningCheck" -> {
+                        MorningCheckScheduler.arm(
+                            this,
+                            call.argument<String>("indexUrl"),
+                            call.argument<String>("newestHeldDate"),
+                            call.argument<Boolean>("lowData") ?: false,
+                            call.argument<String>("title"),
+                            call.argument<String>("body"),
+                            call.argument<String>("channelId"),
+                            call.argument<String>("channelName"),
+                        )
+                        result.success(null)
+                    }
+                    "cancelMorningCheck" -> {
+                        MorningCheckScheduler.cancel(this)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     // --- Design profiles (M3): file picker / share / save-as.

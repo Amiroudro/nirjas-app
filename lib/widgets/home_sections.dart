@@ -388,6 +388,11 @@ String homeTickerText(
       lang));
   parts.add(storyDigits(
       lang == 'bn'
+          ? 'রিভিশন বাকি ${progress.dueReviewCount}টি'
+          : 'Due review: ${progress.dueReviewCount}',
+      lang));
+  parts.add(storyDigits(
+      lang == 'bn'
           ? 'আজ ${edition.storyCount}টি খবর'
           : '${edition.storyCount} stories today',
       lang));
@@ -857,6 +862,11 @@ class HomeMissionProgress {
   final int wordsLearned;
   final int quizDone;
   final bool revisionDone;
+
+  /// Unified due-review count (SRS + recall + mistakes + missed
+  /// cards) shown on Today (2026-12-21) — previously computed for
+  /// revisionDone and thrown away.
+  final int dueReviewCount;
   final int doneSteps;
   final int currentIndex;
 
@@ -873,6 +883,7 @@ class HomeMissionProgress {
     required this.wordsLearned,
     required this.quizDone,
     required this.revisionDone,
+    this.dueReviewCount = 0,
     required this.doneSteps,
     required this.currentIndex,
     required this.readDone,
@@ -925,7 +936,8 @@ class HomeMissionProgress {
     // empty — the same definition as Forgetting Forecast and the
     // Revision header. Counting due words alone showed a check
     // while a due fact/recall/mistake was still pending.
-    final revisionDone = state.dueReviewQueue().isEmpty;
+    final dueReviewCount = state.dueReviewQueue().length;
+    final revisionDone = dueReviewCount == 0;
 
     final readDone =
         briefing != null && state.isStoryRead(edition.date, briefing.id);
@@ -947,6 +959,7 @@ class HomeMissionProgress {
       wordsLearned: wordsLearned,
       quizDone: quizDone,
       revisionDone: revisionDone,
+      dueReviewCount: dueReviewCount,
       doneSteps: doneSteps,
       currentIndex: firstOpen == -1 ? 3 : firstOpen,
       readDone: readDone,
@@ -1075,6 +1088,61 @@ class HomeTodayMissionCard extends StatelessWidget {
             bengaliDigits: lang == 'bn',
             onStepTap: (i) =>
                 onStepTap != null ? onStepTap!(i) : _openStep(context, i),
+          ),
+          const SizedBox(height: AppSpacing.s12),
+          // Due-review count + next action entry (2026-12-21):
+          // the count Today never showed, one tap into Revision.
+          Semantics(
+            button: true,
+            label: lang == 'bn'
+                ? 'আজকের রিভিশন বাকি ${progress.dueReviewCount}টি'
+                : 'Due review today: ${progress.dueReviewCount}',
+            child: InkWell(
+              key: const ValueKey('today-due-review'),
+              onTap: () =>
+                  onStepTap != null ? onStepTap!(3) : _openStep(context, 3),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.s8),
+                child: Row(
+                  children: [
+                    Icon(
+                      progress.dueReviewCount > 0
+                          ? Icons.replay_circle_filled_outlined
+                          : Icons.check_circle_outline,
+                      size: AppIconSizes.standard,
+                      color: accent,
+                    ),
+                    const SizedBox(width: AppSpacing.s12),
+                    Expanded(
+                      child: Text(
+                        storyDigits(
+                          progress.dueReviewCount > 0
+                              ? (lang == 'bn'
+                                  ? 'আজকের রিভিশন বাকি: '
+                                      '${progress.dueReviewCount}টি — '
+                                      'এখনই শুরু করুন'
+                                  : 'Due review today: '
+                                      '${progress.dueReviewCount} — '
+                                      'start now')
+                              : (lang == 'bn'
+                                  ? 'আজকের রিভিশন শেষ — পরের ধাপ: '
+                                      '${const ['পড়ুন', 'শব্দ', 'কুইজ', 'রিভিশন'][progress.currentIndex]}'
+                                  : 'Review clear today — next: '
+                                      '${const ['Read', 'Words', 'Quiz', 'Revision'][progress.currentIndex]}'),
+                          lang,
+                        ),
+                        style: AppType.bodyStrong.copyWith(
+                          color: AppColors.inkFor(brightness),
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),

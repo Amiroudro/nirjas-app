@@ -27,6 +27,7 @@ import 'package:flutter/material.dart';
 import '../data/loader.dart';
 import '../data/strings.dart';
 import '../models.dart';
+import '../services/sync_coordinator.dart';
 import '../state/app_state.dart';
 import '../ui_engine/ui_engine.dart';
 import '../widgets/app_theme.dart';
@@ -59,7 +60,8 @@ class _HomeScreenState extends State<HomeScreen> {
     // any failure leaves the bundled editions in place.
     // It also re-fetches the remote UI config (forced, bypassing
     // the 15-minute throttle).
-    await refreshEditions(widget.state);
+    await editionSyncCoordinator(widget.state)
+        .sync(reason: SyncReason.pullRefresh);
     await widget.state.loadUiConfig(force: true);
   }
 

@@ -22,8 +22,10 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../models.dart';
-import '../services/daily_notification_service.dart';
 import '../services/edition_download_service.dart';
+import '../services/low_data_service.dart';
+import '../services/morning_check_service.dart';
+import '../services/sync_coordinator.dart';
 import '../utils/sha256.dart';
 import '../state/app_state.dart';
 
@@ -242,6 +244,55 @@ Future<List<Edition>> loadDownloadedEditions({
   }
 }
 
+/// --- Auto-sync wiring (2026-12-21) ---------------------------------
+/// main.dart registers whether the reader is mid-story/quiz (a
+/// pushed route is open). While busy, a landed edition is deferred
+/// (AppState.pendingEditionLoad) instead of swapping the edition
+/// list under them; it applies on return to the shell.
+bool Function()? _syncBusyChecker;
+
+void registerSyncBusyChecker(bool Function() checker) {
+  _syncBusyChecker = checker;
+}
+
+SyncCoordinator? _coordinator;
+AppState? _coordinatorState;
+
+/// The one sync coordinator for [state]: every trigger (cold start,
+/// resume, periodic, pull, Profile, notice tap) goes through it, so
+/// checks single-flight and automatic ones throttle/back off.
+SyncCoordinator editionSyncCoordinator(AppState state) {
+  if (_coordinator != null && identical(_coordinatorState, state)) {
+    return _coordinator!;
+  }
+  _coordinatorState = state;
+  _coordinator = SyncCoordinator(
+    runner: (plan) => refreshEditions(state, plan: plan),
+    lowDataOn: () async {
+      await LowDataService.instance.init();
+      return LowDataService.instance.isLowData;
+    },
+    newestHeldDate: () => state.editions.isEmpty
+        ? null
+        : state.editions
+            .map((e) => e.date)
+            .reduce((a, b) => a.compareTo(b) > 0 ? a : b),
+    onComplete: (result, plan) async {
+      // Re-arm Stage 2 with the freshest truth after every sync.
+      if (result.ok) {
+        await MorningCheckService.instance.arm(
+          newestHeldDate: state.editions.isEmpty
+              ? result.newestRemoteDate
+              : state.editions
+                  .map((e) => e.date)
+                  .reduce((a, b) => a.compareTo(b) > 0 ? a : b),
+        );
+      }
+    },
+  );
+  return _coordinator!;
+}
+
 /// Phase 5: checks the configured remote index (the stored URL when
 /// set, otherwise the default Pages URL) and reloads the editions
 /// into [state], preferring downloaded files. Returns the check
@@ -249,42 +300,91 @@ Future<List<Edition>> loadDownloadedEditions({
 /// leaves the bundled editions exactly as they were.
 ///
 /// [service] is injectable so tests can pass a fake fetcher; production
-/// passes nothing and gets the real HttpClient service.
+/// passes nothing and gets the real HttpClient service. [plan] comes
+/// from [SyncCoordinator] (fast-path / low-data notify-only); a direct
+/// call with no plan is a manual full check, as before.
 Future<EditionDownloadResult> refreshEditions(
   AppState state, {
   EditionDownloadService? service,
+  SyncPlan? plan,
 }) async {
   try {
-    // The TRUE bundled set (from the loader), not the merged list:
-    // downloaded dates in state.editions must not masquerade as
-    // bundled, or corrections/backfills get misclassified. Fall
-    // back to the merged list only when no loader run recorded it
-    // (tests that seed state by hand).
     final bundledDates = state.bundledEditionDates.isNotEmpty
         ? state.bundledEditionDates
         : state.editions.map((e) => e.date).toSet();
+    final previousNewest = state.editions.isEmpty
+        ? null
+        : state.editions
+            .map((e) => e.date)
+            .reduce((a, b) => a.compareTo(b) > 0 ? a : b);
+    final previousSelected = state.selectedEditionDate;
     final svc = service ?? EditionDownloadService();
     final result = await svc.checkForUpdates(
       bundledDates: bundledDates,
+      fastPath: plan?.fastPath ?? false,
+      downloadNew: plan?.downloadNew ?? true,
     );
-    // Daily edition notification (2026-12-10): one notification per
-    // genuinely new daily newspaper (result.notifiable) — never for
-    // a correction to an old edition, a backfilled older date, or
-    // the newest bundled edition being re-saved. Never on every
-    // launch or every check. The service no-ops when not
-    // initialised or permission is denied, and never throws, so
-    // the download flow is never blocked.
-    if (result.notifiable.isNotEmpty) {
-      await DailyNotificationService.instance
-          .notifyNewEditions(result.notifiable);
+    // Index-ETag fast path: nothing published changed — one
+    // conditional request was the whole check.
+    if (result.unchangedFastPath) return result;
+    // Low-data automatic sync: discovered, not downloaded. Quiet
+    // in-app notice; tapping it downloads through the manual path.
+    if (result.availableNewer.isNotEmpty) {
+      state.showNewEditionNotice(result.availableNewer.last,
+          needsDownload: true);
+      return result;
     }
+    if (!result.ok) return result;
     final loaded = await loadEditions();
+    final automatic = plan?.reason.isAutomatic ?? false;
+    // Never yank: mid-story/quiz (pushed route) defers the apply
+    // until the reader returns to the shell. The notice waits
+    // behind their current screen, it does not steal it.
+    if (automatic &&
+        result.downloaded.isNotEmpty &&
+        (_syncBusyChecker?.call() ?? false)) {
+      state.deferEditionLoad(PendingEditionLoad(
+        editions: loaded.editions,
+        correctConsecutive: loaded.correctConsecutive,
+        correctRule: loaded.correctRule,
+        bundledDates: loaded.bundledDates,
+      ));
+      if (result.notifiable.isNotEmpty) {
+        state.showNewEditionNotice(result.notifiable.last);
+      }
+      return result;
+    }
+    // Automatic arrival switches selection only when the reader was
+    // already on the previous newest (the "it just appeared" case).
+    // Browsing an older edition keeps their place + gets the notice.
+    final autoSelect = !automatic ||
+        previousSelected == null ||
+        previousSelected == previousNewest;
     await state.setEditions(
       loaded.editions,
       loaded.correctConsecutive,
       loaded.correctRule,
       bundledDates: loaded.bundledDates,
+      autoSelectNewest: autoSelect,
     );
+    if (result.notifiable.isNotEmpty) {
+      if (automatic && !autoSelect) {
+        // Foreground arrival: in-app notice instead of a system
+        // notification (they are looking at the app).
+        state.showNewEditionNotice(result.notifiable.last);
+      }
+      // No system notification while foregrounded (design §4.4):
+      // they are looking at the app. The background Stage 2 job is
+      // the notifier when the app is closed; its YYYYMMDD id means
+      // even a race replaces, never duplicates. A date now held can
+      // never be notifiable again, so one-per-edition holds.
+    }
+    // A notice for an edition now downloaded + selected is done.
+    if (state.newEditionNoticeDate != null &&
+        state.selectedEditionDate == state.newEditionNoticeDate &&
+        result.downloaded.contains(state.newEditionNoticeDate)) {
+      state.dismissNewEditionNotice();
+    }
     return result;
   } catch (_) {
     return const EditionDownloadResult(error: 'network');

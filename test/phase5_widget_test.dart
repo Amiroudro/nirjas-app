@@ -538,9 +538,25 @@ void main() {
     );
     await tester.tap(find.text('সংরক্ষণ করুন'));
     await _pump(tester);
+    // v1.7.3 low-data/morning toggles sit above this card, so the
+    // check button can start below the fold — scroll it into view.
+    await tester.scrollUntilVisible(
+      find.text('নতুন সংস্করণ দেখুন'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('নতুন সংস্করণ দেখুন'));
     await tester.pump();
-    expect(find.text('যাচাই করছি…'), findsOneWidget);
+    // v1.7.3: a failed check returns before reloading editions, so
+    // with the fake HttpClient it may already have finished by this
+    // frame — either line proves the check started and reported.
+    expect(
+      find.text('যাচাই করছি…').evaluate().length +
+          find.text('যাচাই করা যায়নি। অফলাইন সংস্করণ দেখাচ্ছে।')
+              .evaluate()
+              .length,
+      1,
+    );
     expect(tester.takeException(), isNull);
     // Leave the shared prefs clean for the other test files.
     await EditionDownloadService.setStoredIndexUrl('');

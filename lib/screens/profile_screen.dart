@@ -24,6 +24,9 @@ import '../design/app_fonts.dart';
 import '../design/neobrutalist_tokens.dart';
 import '../design/theme_palettes.dart';
 import '../services/edition_download_service.dart';
+import '../services/low_data_service.dart';
+import '../services/morning_check_service.dart';
+import '../services/sync_coordinator.dart';
 import '../state/app_state.dart';
 import '../ui_engine/ui_engine.dart';
 import '../widgets/app_theme.dart';
@@ -731,6 +734,10 @@ class _SettingsCard extends StatelessWidget {
             ),
           ),
           Divider(height: AppSpacing.s32, color: hairline),
+          // Auto-sync + low-data (2026-12-21): the toggles that make
+          // LowDataService and the Stage 2 morning job reachable.
+          _SyncSettingsRows(state: state),
+          Divider(height: AppSpacing.s32, color: hairline),
           Text(
             t('downloadTitle'),
             style: AppType.title.copyWith(
@@ -1104,6 +1111,97 @@ class _StreakCard extends StatelessWidget {
 /// Every text has an explicit colour in both themes, and the hint
 /// is Bengali — no Latin text renders here while the default URL
 /// is in use beyond the URL itself.
+/// Low-data + morning-notification toggles (auto-sync, 2026-12-21).
+/// Bengali-first copy; English chrome follows the UI language.
+/// Low-data on: banner images wait for a tap, automatic sync only
+/// notifies (manual/cold-start downloads unchanged). Morning check
+/// on: the native ~08:15 job notifies only if a newer edition
+/// truly exists; some phones delay background checks — stated
+/// honestly, never an exemption nag.
+class _SyncSettingsRows extends StatefulWidget {
+  final AppState state;
+  const _SyncSettingsRows({required this.state});
+
+  @override
+  State<_SyncSettingsRows> createState() => _SyncSettingsRowsState();
+}
+
+class _SyncSettingsRowsState extends State<_SyncSettingsRows> {
+  bool? _morningEnabled;
+
+  @override
+  void initState() {
+    super.initState();
+    LowDataService.instance.init();
+    MorningCheckService.instance.isEnabled().then((v) {
+      if (mounted) setState(() => _morningEnabled = v);
+    });
+  }
+
+  String? get _newestHeld => widget.state.editions.isEmpty
+      ? null
+      : widget.state.editions
+          .map((e) => e.date)
+          .reduce((a, b) => a.compareTo(b) > 0 ? a : b);
+
+  @override
+  Widget build(BuildContext context) {
+    final bn = widget.state.lang == 'bn';
+    final brightness = Theme.of(context).brightness;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ValueListenableBuilder<bool>(
+          valueListenable: LowDataService.instance.notifier,
+          builder: (context, lowData, _) => _SettingRow(
+            title: bn ? 'কম ডেটা মোড' : 'Low-data mode',
+            note: bn
+                ? 'চালু থাকলে খবরের ছবি নিজে থেকে লোড হবে না (ট্যাপ করলে লোড হবে), '
+                    'আর নতুন সংস্করণ নিজে থেকে ডাউনলোড না হয়ে শুধু খবর আসবে। '
+                    'নিজে রিফ্রেশ করলে আগের মতোই ডাউনলোড হবে।'
+                : 'Banner images wait for your tap, and a new edition '
+                    'only notifies instead of auto-downloading. '
+                    'Pull-to-refresh still downloads as before.',
+            child: Switch(
+              key: const ValueKey('low-data-toggle'),
+              value: lowData,
+              onChanged: (v) async {
+                await LowDataService.instance.setLowData(v);
+                // Mirror into the native morning job.
+                await MorningCheckService.instance
+                    .arm(newestHeldDate: _newestHeld);
+              },
+            ),
+          ),
+        ),
+        Divider(
+            height: AppSpacing.s32,
+            color: AppColors.hairlineFor(brightness)),
+        _SettingRow(
+          title: bn ? 'সকালে নতুন সংস্করণের খবর' : 'Morning new-edition notice',
+          note: bn
+              ? 'সকাল সোয়া আটটার দিকে নতুন সংস্করণ সত্যিই এসেছে কিনা দেখে '
+                  'তবেই জানানো হবে। কিছু ফোন ব্যাকগ্রাউন্ডের কাজ দেরি করে '
+                  'দেয় — তখন অ্যাপ খুললেই নতুন সংস্করণ চলে আসবে।'
+              : 'Around 08:15 the app checks whether a new edition '
+                  'truly exists and only then notifies. Some phones '
+                  'delay background checks; opening the app always '
+                  'syncs at once.',
+          child: Switch(
+            key: const ValueKey('morning-check-toggle'),
+            value: _morningEnabled ?? true,
+            onChanged: (v) async {
+              setState(() => _morningEnabled = v);
+              await MorningCheckService.instance
+                  .setEnabled(v, newestHeldDate: _newestHeld);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _DownloadCard extends StatefulWidget {
   final AppState state;
 
@@ -1161,7 +1259,9 @@ class _DownloadCardState extends State<_DownloadCard> {
       _checking = true;
       _statusKey = 'downloadChecking';
     });
-    final result = await refreshEditions(widget.state);
+    final result = await editionSyncCoordinator(widget.state)
+            .sync(reason: SyncReason.manualProfile) ??
+        await refreshEditions(widget.state);
     if (!mounted) return;
     setState(() {
       _checking = false;

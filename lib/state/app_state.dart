@@ -490,6 +490,23 @@ class HardestMiss {
   });
 }
 
+/// A downloaded edition list whose apply was deferred because the
+/// reader was mid-story/quiz when auto-sync landed (2026-12-21).
+/// Applied on return to the shell or when the notice is tapped —
+/// never yanked under the reader.
+class PendingEditionLoad {
+  final List<Edition> editions;
+  final int correctConsecutive;
+  final String? correctRule;
+  final Set<String> bundledDates;
+  const PendingEditionLoad({
+    required this.editions,
+    required this.correctConsecutive,
+    required this.correctRule,
+    required this.bundledDates,
+  });
+}
+
 class AppState extends ChangeNotifier {
   static const _kLang = 'lang';
   // News language (2026-11-29): persisted separately from the
@@ -730,6 +747,55 @@ class AppState extends ChangeNotifier {
   /// services/app_update_service.dart). Null when up to date or
   /// when the check could not run. Shown as a banner on Home.
   UpdateInfo? availableUpdate;
+
+  /// Auto-sync arrival notice (2026-12-21): date of a genuinely new
+  /// edition that arrived while the app was foregrounded (or was
+  /// discovered notify-only under low-data). Shown as a quiet
+  /// in-app banner; never navigates by itself. Null = no notice.
+  String? newEditionNoticeDate;
+
+  /// True when [newEditionNoticeDate] is only discovered, not yet
+  /// downloaded (low-data automatic sync): tapping downloads first.
+  bool newEditionNoticeNeedsDownload = false;
+
+  /// Deferred edition-list apply (reader was busy). See
+  /// [PendingEditionLoad].
+  PendingEditionLoad? pendingEditionLoad;
+
+  void showNewEditionNotice(String date, {bool needsDownload = false}) {
+    newEditionNoticeDate = date;
+    newEditionNoticeNeedsDownload = needsDownload;
+    notifyListeners();
+  }
+
+  void dismissNewEditionNotice() {
+    if (newEditionNoticeDate == null) return;
+    newEditionNoticeDate = null;
+    newEditionNoticeNeedsDownload = false;
+    notifyListeners();
+  }
+
+  void deferEditionLoad(PendingEditionLoad load) {
+    pendingEditionLoad = load;
+    notifyListeners();
+  }
+
+  /// Applies a deferred load if present. [selectNewest] only when
+  /// the reader tapped the notice's Read action; a plain return to
+  /// the shell keeps their current edition selected.
+  Future<bool> applyPendingEditionLoad({bool selectNewest = false}) async {
+    final pending = pendingEditionLoad;
+    if (pending == null) return false;
+    pendingEditionLoad = null;
+    await setEditions(
+      pending.editions,
+      pending.correctConsecutive,
+      pending.correctRule,
+      bundledDates: pending.bundledDates,
+      autoSelectNewest: selectNewest,
+    );
+    return true;
+  }
 
   /// Remote UI config (2026-11-26 §5). Defaults until the fetch in
   /// [loadUiConfig] replaces it; never null, so Home always renders.
@@ -1040,8 +1106,12 @@ class AppState extends ChangeNotifier {
   /// never has to pick the new day by hand. Within one session the
   /// date picker still lets the reader browse older editions; the
   /// next load or refresh returns to the newest.
+  /// [autoSelectNewest] false (auto-sync arrival while browsing an
+  /// older edition / deferred apply): keep the reader's selection;
+  /// the new edition waits behind the in-app notice instead of
+  /// stealing the screen.
   Future<void> setEditions(List<Edition> loaded, int correct, String? rule,
-      {Set<String>? bundledDates}) async {
+      {Set<String>? bundledDates, bool autoSelectNewest = true}) async {
     editions = loaded;
     if (bundledDates != null) bundledEditionDates = bundledDates;
     correctConsecutive = correct;
@@ -1056,7 +1126,8 @@ class AppState extends ChangeNotifier {
       selectedEditionDate = null;
     } else if (selectedEditionDate == null ||
         !editions.any((e) => e.date == selectedEditionDate) ||
-        selectedEditionDate!.compareTo(newest) < 0) {
+        (autoSelectNewest &&
+            selectedEditionDate!.compareTo(newest) < 0)) {
       selectedEditionDate = newest;
       await _prefs?.setString(_kEdition, newest);
     }
@@ -1625,6 +1696,10 @@ class AppState extends ChangeNotifier {
   /// 1. the word SRS due words ([orderedDueRevisionWords]),
   /// 2. scheduled recall prompts / words whose 1/7/30 check is due,
   /// 3. active Mistake Bank entries (due until cleared).
+  /// Due-review count for Today (SRS words + recall + mistakes +
+  /// missed cards + changed facts — the unified queue's length).
+  int get dueReviewCount => dueReviewQueue().length;
+
   List<ReviewQueueItem> dueReviewQueue({DateTime? now}) {
     final today = _dateOnly(now ?? DateTime.now());
     final out = <ReviewQueueItem>[];

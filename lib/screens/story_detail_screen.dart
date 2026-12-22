@@ -176,6 +176,10 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
   /// in initState from LowDataService.
   bool _lowData = false;
 
+  /// Low-data tap-to-load (2026-12-21): the reader explicitly asked
+  /// for this story's banner image despite low-data mode.
+  bool _bannerLoadRequested = false;
+
   /// Past-paper links for the "Exam relevance" badge: how many
   /// questions in assets/past-paper-bank.json are actually linked
   /// to this story's topic AND carry a verified source URL. The
@@ -221,6 +225,7 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    LowDataService.instance.notifier.addListener(_onLowDataChanged);
     _loadCapsuleSupport();
   }
 
@@ -290,8 +295,17 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
     _progress.value = max <= 0 ? 0 : (_scroll.offset / max).clamp(0.0, 1.0);
   }
 
+  void _onLowDataChanged() {
+    if (!mounted) return;
+    setState(() {
+      _lowData = LowDataService.instance.isLowData;
+      if (_lowData) _bannerLoadRequested = false;
+    });
+  }
+
   @override
   void dispose() {
+    LowDataService.instance.notifier.removeListener(_onLowDataChanged);
     // Audio narration stops when the user leaves the story.
     unawaited(_tts.stop());
     _scroll.removeListener(_onScroll);
@@ -309,7 +323,13 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
   /// INSIDE the banner, so the standalone headline below is skipped
   /// — the headline renders exactly once in every state.
   bool get _showTypographicBanner =>
-      _lowData || _story.bannerImageUrl == null || _bannerImageFailed;
+      (_lowData && !_bannerLoadRequested) ||
+      _story.bannerImageUrl == null ||
+      _bannerImageFailed;
+
+  /// Placeholder strip offered instead of auto-loading the image.
+  bool get _offerBannerTapToLoad =>
+      _lowData && !_bannerLoadRequested && _story.bannerImageUrl != null;
 
   Story get _story => widget.story;
   Edition get _edition => widget.edition;
@@ -1519,6 +1539,9 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
                   state: _state,
                   heroTag: _heroTag,
                   typographic: _showTypographicBanner,
+                  offerTapToLoad: _offerBannerTapToLoad,
+                  onTapToLoad: () =>
+                      setState(() => _bannerLoadRequested = true),
                   onImageError: () {
                     if (!_bannerImageFailed) {
                       setState(() => _bannerImageFailed = true);
@@ -2414,6 +2437,11 @@ class _StoryBanner extends StatelessWidget {
   final AppState state;
   final String heroTag;
   final bool typographic;
+
+  /// Low-data: show a tap-to-load placeholder under the
+  /// typographic banner instead of fetching the image.
+  final bool offerTapToLoad;
+  final VoidCallback? onTapToLoad;
   final VoidCallback onImageError;
 
   const _StoryBanner({
@@ -2422,6 +2450,8 @@ class _StoryBanner extends StatelessWidget {
     required this.state,
     required this.heroTag,
     required this.typographic,
+    this.offerTapToLoad = false,
+    this.onTapToLoad,
     required this.onImageError,
   });
 
@@ -2530,6 +2560,38 @@ class _StoryBanner extends StatelessWidget {
           height: 96,
           child: BannerArt(category: story.category, storyId: story.id),
         ),
+        if (offerTapToLoad)
+          Semantics(
+            button: true,
+            label: 'ছবি লোড করুন',
+            child: InkWell(
+              key: const ValueKey('banner-tap-to-load'),
+              onTap: onTapToLoad,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.screen,
+                  vertical: AppSpacing.s12,
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.image_outlined,
+                        size: AppIconSizes.control,
+                        color: AppColors.accentFor(brightness)),
+                    const SizedBox(width: AppSpacing.s12),
+                    Expanded(
+                      child: Text(
+                        'কম ডেটা মোড: ছবি লোড হয়নি — দেখতে ট্যাপ করুন',
+                        style: AppType.bodySmall.copyWith(
+                          color: AppColors.secondaryFor(brightness),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         Container(height: 1, color: AppColors.hairlineFor(brightness)),
       ],
     );

@@ -133,6 +133,20 @@ class EditionDownloadResult {
   /// the default Pages URL; kept so a check can still report it.
   final bool notConfigured;
 
+  /// True when the index-ETag fast path answered 304: the published
+  /// index is byte-identical to the last full walk, so no edition
+  /// file was fetched at all (auto-sync Stage 1, 2026-12-21).
+  final bool unchangedFastPath;
+
+  /// Newest edition date in the fetched remote index, when known.
+  final String? newestRemoteDate;
+
+  /// Dates newer than everything held that were NOT downloaded
+  /// because this was a notify-only check (low-data automatic sync).
+  /// The reader is told they exist; tapping / a manual check
+  /// downloads through the normal validated path.
+  final List<String> availableNewer;
+
   const EditionDownloadResult({
     this.downloaded = const [],
     this.newlyAdded = const [],
@@ -140,6 +154,9 @@ class EditionDownloadResult {
     this.skipped = const [],
     this.error,
     this.notConfigured = false,
+    this.unchangedFastPath = false,
+    this.newestRemoteDate,
+    this.availableNewer = const [],
   });
 
   bool get ok => error == null;
@@ -295,6 +312,37 @@ class EditionDownloadService {
     }
   }
 
+  // --- Index ETag (auto-sync fast path) ------------------------------
+  // Stored alongside the URL it belongs to: an override URL change
+  // must never send the old host's ETag to the new host.
+  static const _indexEtagKey = 'edition_index_etag';
+  static const _indexEtagUrlKey = 'edition_index_etag_url';
+  static const _indexNewestKey = 'edition_index_newest_date';
+
+  static Future<String?> _storedIndexEtag(String url) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_indexEtagUrlKey) != url) return null;
+    return prefs.getString(_indexEtagKey);
+  }
+
+  static Future<String?> _storedIndexNewest(String url) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_indexEtagUrlKey) != url) return null;
+    return prefs.getString(_indexNewestKey);
+  }
+
+  static Future<void> _storeIndexEtag(
+      String url, String? etag, String newestRemote) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_indexEtagUrlKey, url);
+    if (etag == null || etag.isEmpty) {
+      await prefs.remove(_indexEtagKey);
+    } else {
+      await prefs.setString(_indexEtagKey, etag);
+    }
+    await prefs.setString(_indexNewestKey, newestRemote);
+  }
+
   // --- Payload hashes (integrity + rollback refusal) -----------------
 
   /// SharedPreferences keys for the SHA-256 of the last good
@@ -419,8 +467,17 @@ class EditionDownloadService {
   /// effective URL is used: a stored URL when set, otherwise the
   /// default Pages URL — so a check always runs. Never throws: every
   /// failure is reported in the returned result.
+  /// [fastPath]: send the stored index ETag; a 304 returns
+  /// [EditionDownloadResult.unchangedFastPath] after ONE conditional
+  /// request (resume/periodic auto-sync). Manual, pull and the
+  /// first cold-start check of a day pass false and always walk.
+  /// [downloadNew] false = notify-only (low-data automatic sync):
+  /// the index is read, newer dates are reported in
+  /// [EditionDownloadResult.availableNewer], nothing is downloaded.
   Future<EditionDownloadResult> checkForUpdates({
     required Set<String> bundledDates,
+    bool fastPath = false,
+    bool downloadNew = true,
   }) async {
     final url = await getEffectiveIndexUrl();
     if (url.isEmpty) {
@@ -439,14 +496,24 @@ class EditionDownloadService {
     }
 
     String indexRaw;
+    String? indexEtag;
     try {
-      final indexResult = await _fetch(indexUri).timeout(
-        const Duration(seconds: 20),
-      );
+      final storedEtag = fastPath ? await _storedIndexEtag(url) : null;
+      final indexResult = await _fetch(indexUri, ifNoneMatch: storedEtag)
+          .timeout(const Duration(seconds: 20));
+      if (indexResult.statusCode == HttpStatus.notModified && fastPath) {
+        // Nothing published changed since the last full walk: the
+        // whole check cost one conditional request.
+        return EditionDownloadResult(
+          unchangedFastPath: true,
+          newestRemoteDate: await _storedIndexNewest(url),
+        );
+      }
       if (indexResult.statusCode != HttpStatus.ok) {
         return const EditionDownloadResult(error: 'network');
       }
       indexRaw = indexResult.body;
+      indexEtag = indexResult.etag;
     } catch (_) {
       return const EditionDownloadResult(error: 'network');
     }
@@ -482,11 +549,27 @@ class EditionDownloadService {
     final newestHeldBefore = heldBefore.isEmpty
         ? ''
         : heldBefore.reduce((a, b) => a.compareTo(b) > 0 ? a : b);
+    if (!downloadNew) {
+      final available = <String>{
+        for (final e in entries)
+          if (_datePattern.hasMatch(e.date) &&
+              (newestHeldBefore.isEmpty
+                  ? e.date == newestRemote
+                  : e.date.compareTo(newestHeldBefore) > 0))
+            e.date,
+      }.toList()
+        ..sort();
+      return EditionDownloadResult(
+        availableNewer: available,
+        newestRemoteDate: newestRemote.isEmpty ? null : newestRemote,
+      );
+    }
     final downloaded = <String>[];
     final newlyAdded = <String>[];
     final notifiable = <String>[];
     final skipped = <String>[];
     final seenDates = <String>{};
+    var anyFailed = false;
     for (final entry in entries) {
       // A malformed date is never trusted: it is used to build the
       // on-disk filename, so anything but YYYY-MM-DD is skipped.
@@ -533,14 +616,23 @@ class EditionDownloadService {
           if (isNewDaily) notifiable.add(entry.date);
         }
       } else {
+        if (outcome == _DownloadOutcome.failed) anyFailed = true;
         skipped.add(entry.date);
       }
+    }
+    // Record the index ETag only after a fully successful walk:
+    // a notify-only (low-data) read or a failed download must not
+    // mark the index "seen", or the next fast-path check would
+    // 304 past an edition that was never downloaded.
+    if (!anyFailed) {
+      await _storeIndexEtag(url, indexEtag, newestRemote);
     }
     return EditionDownloadResult(
       downloaded: downloaded,
       newlyAdded: newlyAdded,
       notifiable: notifiable,
       skipped: skipped,
+      newestRemoteDate: newestRemote.isEmpty ? null : newestRemote,
     );
   }
 
@@ -661,7 +753,7 @@ class EditionDownloadService {
   /// until the next check). The temp name never matches the
   /// `data-*.json` / `bn-*.json` patterns the loader scans.
   static Future<void> _writeAtomically(File file, String content) async {
-    final tmp = File('${file.path}.tmp');
+    final tmp = File('${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
     await tmp.writeAsString(content, flush: true);
     await tmp.rename(file.path);
   }

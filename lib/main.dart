@@ -20,9 +20,13 @@ import 'screens/vocabulary_lab_screen.dart';
 import 'services/app_update_service.dart';
 import 'services/daily_notification_service.dart';
 import 'services/design_profile_host.dart';
+import 'services/low_data_service.dart';
+import 'services/morning_check_service.dart';
+import 'services/sync_coordinator.dart';
 import 'ui_engine/ui_engine.dart';
 import 'state/app_state.dart';
 import 'widgets/app_theme.dart';
+import 'widgets/new_edition_notice.dart';
 import 'widgets/nirjas_components.dart';
 
 void main() {
@@ -53,6 +57,37 @@ SystemUiOverlayStyle _overlayStyleFor(bool dark) => SystemUiOverlayStyle(
           dark ? Brightness.light : Brightness.dark,
     );
 
+/// Tracks pushed routes so auto-sync knows the reader is
+/// mid-story/quiz and must defer applying a landed edition
+/// (never yank). Returning to the shell applies the deferred
+/// load, keeping their selected edition.
+class SyncRouteObserver extends NavigatorObserver {
+  SyncRouteObserver(this.state);
+  final AppState state;
+  int pushedDepth = 0;
+
+  bool get readerBusy => pushedDepth > 0;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute != null) pushedDepth++;
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (pushedDepth > 0) pushedDepth--;
+    if (pushedDepth == 0) {
+      // Back at the shell: safe to apply what auto-sync deferred.
+      unawaited(state.applyPendingEditionLoad());
+    }
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute != null && pushedDepth > 0) pushedDepth--;
+  }
+}
+
 class NirjasApp extends StatefulWidget {
   const NirjasApp({super.key});
 
@@ -60,16 +95,45 @@ class NirjasApp extends StatefulWidget {
   State<NirjasApp> createState() => _NirjasAppState();
 }
 
-class _NirjasAppState extends State<NirjasApp> {
+class _NirjasAppState extends State<NirjasApp> with WidgetsBindingObserver {
   final AppState _state = AppState();
   bool _ready = false;
   String? _error;
   bool _showGoalPick = false;
+  late final SyncRouteObserver _routeObserver = SyncRouteObserver(_state);
+  Timer? _periodicSync;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    registerSyncBusyChecker(() => _routeObserver.readerBusy);
     _boot();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _periodicSync?.cancel();
+    super.dispose();
+  }
+
+  /// Stage 1 resume check: returning to the app syncs if the
+  /// throttle allows (returning within 15 min costs no network;
+  /// 5 min in the morning window). Also re-arms Stage 2.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _ready) {
+      unawaited(
+          editionSyncCoordinator(_state).sync(reason: SyncReason.resume));
+      unawaited(MorningCheckService.instance.arm(
+        newestHeldDate: _state.editions.isEmpty
+            ? null
+            : _state.editions
+                .map((e) => e.date)
+                .reduce((a, b) => a.compareTo(b) > 0 ? a : b),
+      ));
+    }
   }
 
   Future<void> _boot() async {
@@ -79,6 +143,7 @@ class _NirjasAppState extends State<NirjasApp> {
       // in this boot can notify. Never throws; a denied permission
       // just disables notifying. The permission prompt is one-time.
       await DailyNotificationService.instance.init();
+      await LowDataService.instance.init();
       await _state.init();
       // M3 design profiles: wire appearance ownership, then load
       // (migrating P0/P1 customization on first M3 launch). The
@@ -103,7 +168,28 @@ class _NirjasAppState extends State<NirjasApp> {
       // Phase 5: check for new editions once at start, against the
       // default Pages URL (or a stored override). Any failure
       // leaves the bundled editions in place, silently.
-      await refreshEditions(_state);
+      await editionSyncCoordinator(_state)
+          .sync(reason: SyncReason.coldStart);
+      // Stage 1 while-open check: ticks every 5 minutes; the
+      // coordinator's throttle/backoff decides whether network
+      // happens (15 min normally, 5 in the morning window). No
+      // wake lock, no foreground service; suspended ticks while
+      // backgrounded are covered by the resume check.
+      _periodicSync?.cancel();
+      _periodicSync = Timer.periodic(const Duration(minutes: 5), (_) {
+        if (_ready) {
+          unawaited(editionSyncCoordinator(_state)
+              .sync(reason: SyncReason.periodic));
+        }
+      });
+      // Stage 2: arm the native morning job with current truth.
+      unawaited(MorningCheckService.instance.arm(
+        newestHeldDate: _state.editions.isEmpty
+            ? null
+            : _state.editions
+                .map((e) => e.date)
+                .reduce((a, b) => a.compareTo(b) > 0 ? a : b),
+      ));
       // Self-update (2013): check GitHub for a newer app version.
       // Never blocks launch and never fails loudly — no update, no
       // network, or a bad version file just means no banner.
@@ -142,6 +228,7 @@ class _NirjasAppState extends State<NirjasApp> {
             theme: buildLightTheme(),
             darkTheme: buildDarkTheme(),
             themeMode: _state.themeMode,
+            navigatorObservers: [_routeObserver],
             builder: (context, child) {
               final base = MediaQuery.textScalerOf(context);
               final factor =
@@ -256,7 +343,18 @@ class _AppShellState extends State<AppShell> {
       body: SafeArea(
         top: true,
         bottom: false,
-        child: IndexedStack(index: _index, children: pages),
+        child: Column(
+          children: [
+            // Auto-sync arrival notice: quiet, dismissible, never
+            // navigates by itself. Hidden behind pushed routes
+            // (story/quiz cover the shell), so it waits for return.
+            AnimatedBuilder(
+              animation: state,
+              builder: (context, _) => NewEditionNotice(state: state),
+            ),
+            Expanded(child: IndexedStack(index: _index, children: pages)),
+          ],
+        ),
       ),
       bottomNavigationBar: SafeArea(
         top: false,
