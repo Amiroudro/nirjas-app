@@ -29,6 +29,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/quiz_option_validity.dart';
+import '../data/story_dedupe.dart';
 import '../data/strings.dart';
 import '../models.dart';
 import '../state/app_state.dart';
@@ -109,7 +110,18 @@ class _LearningModuleSectionState extends State<LearningModuleSection> {
       Container(height: 1, color: AppColors.storyHairlineFor(brightness)),
       const SizedBox(height: AppSpacing.s16),
       StoryLabelHeading(label: _t('lmModuleTitle')),
-      if (_m.heroFigure != null) ...[
+      // Render-time dedupe (2026-12-23): the module hero figure +
+      // question label restates the banner numeral and the first
+      // verified fact / Remember card. It renders only when it is
+      // distinct from the module's own verified facts.
+      if (_m.heroFigure != null &&
+          !isRestatement(
+            '${_m.heroLabel ?? ''} ${_m.heroFigure}',
+            [
+              for (final f in _m.verifiedFacts)
+                '${f.label ?? ''} ${f.value}',
+            ],
+          )) ...[
         const SizedBox(height: AppSpacing.s16),
         _HeroFigure(module: _m, lang: _lang),
       ],

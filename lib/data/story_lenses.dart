@@ -73,6 +73,7 @@ library;
 
 import '../models.dart';
 import 'link_index.dart';
+import 'story_dedupe.dart';
 
 /// The eight ways of looking at one event.
 enum StoryLens {
@@ -810,7 +811,9 @@ List<LensItem> _fieldItems(
       ];
     case LensField.whyItMatters:
       final text = (story.whyItMatters ?? '').trim();
-      if (text.isEmpty) return const [];
+      // Template why ("Key fact to remember: <question>") restates
+      // a Remember card; it is not human significance (2026-12-23).
+      if (text.isEmpty || isTemplateWhy(text)) return const [];
       return [LensItem(field: field, text: text)];
     case LensField.detail:
       final text = (story.detail ?? '').trim();

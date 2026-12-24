@@ -25,6 +25,7 @@
 library;
 
 import '../models.dart';
+import 'story_dedupe.dart';
 
 /// Bengali danda — the sentence terminator in the Bengali data.
 /// (NOT U+09E4 — that was the v1.2.1 bug.)
@@ -114,15 +115,10 @@ String capWords(String text, int maxWords) {
 }
 
 /// Normalised text for dedup: lowercase, punctuation and extra
-/// whitespace removed. Digits are kept, so two facts that differ only
-/// in their number are NOT treated as duplicates.
-String normalizeFact(String text) {
-  return text
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s]', unicode: true), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
-}
+/// whitespace removed, Bengali digits Latinised ("১২" == "12").
+/// Digits are kept, so two facts that differ only in their number
+/// are NOT treated as duplicates. See story_dedupe.dart.
+String normalizeFact(String text) => normalizeForDedupe(text);
 
 // ---------------------------------------------------------------------------
 // Numbers
@@ -340,8 +336,8 @@ String _cleanTileLabel(String label) {
 /// Digits of a number phrase, Latinised and stripped of separators,
 /// for comparing a tile value with a number found in a sentence
 /// ("২০" == "২০", "২০–৪০" == "২০৪০" after stripping the dash).
-String _digitKey(String text) => _latinizeDigits(text)
-    .replaceAll(RegExp(r'[^0-9.]'), '');
+String _digitKey(String text) =>
+    _latinizeDigits(text).replaceAll(RegExp(r'[^0-9.]'), '');
 
 /// The figure as shown: the tile's number with its unit attached.
 /// [original] is the full fact sentence the tile came from. The
@@ -378,8 +374,7 @@ String _figureWithUnit(String value, String? original, {String lang = 'bn'}) {
     }
     // A preceding "প্রায়"/"around" belongs with the figure.
     final before = original.substring(0, m.start).trimRight();
-    final prevWord =
-        before.split(RegExp(r'[\s,;()]+')).lastOrNull ?? '';
+    final prevWord = before.split(RegExp(r'[\s,;()]+')).lastOrNull ?? '';
     if ((prevWord == 'প্রায়' || prevWord.toLowerCase() == 'around') &&
         !figure.startsWith(prevWord)) {
       figure = '$prevWord $figure';
@@ -426,8 +421,7 @@ String _tileWordKey(String word) {
 /// "risk", "Bank"), not facts — a bare word, even a second figure
 /// ("15,000"), is not a readable explanation line. The tile still
 /// shows its label + figure in full, so nothing essential is lost.
-String? _tileExplanation(
-    String? original, String label, String displayValue) {
+String? _tileExplanation(String? original, String label, String displayValue) {
   if (original == null || original.trim().isEmpty) return null;
   // Every word of the kicker/figure is stopped, however often it
   // occurs in the sentence: the label is a SPLIT of the same
@@ -436,7 +430,10 @@ String? _tileExplanation(
   // remainder) and a counted stop-set lets the second occurrence
   // through — the exact repetition Rudro flagged (2026-11-26).
   final stop = <String>{};
-  for (final w in [...label.split(RegExp(r'\s+')), ...displayValue.split(RegExp(r'\s+'))]) {
+  for (final w in [
+    ...label.split(RegExp(r'\s+')),
+    ...displayValue.split(RegExp(r'\s+'))
+  ]) {
     final k = _tileWordKey(w);
     if (k.isNotEmpty) stop.add(k);
   }
@@ -478,12 +475,33 @@ String? _tileExplanation(
   // of the"): drop trailing function words until the line ends on a
   // content word.
   const functionWords = {
-    'the', 'a', 'an', 'of', 'to', 'and', 'or', 'in', 'on', 'for',
-    'with', 'at', 'by', 'from', 'as', 'is', 'are', 'was', 'were',
-    'এর', 'ও', 'এবং', 'থেকে', 'জন্য', 'সঙ্গে',
+    'the',
+    'a',
+    'an',
+    'of',
+    'to',
+    'and',
+    'or',
+    'in',
+    'on',
+    'for',
+    'with',
+    'at',
+    'by',
+    'from',
+    'as',
+    'is',
+    'are',
+    'was',
+    'were',
+    'এর',
+    'ও',
+    'এবং',
+    'থেকে',
+    'জন্য',
+    'সঙ্গে',
   };
-  while (taken.length > 1 &&
-      functionWords.contains(taken.last.toLowerCase())) {
+  while (taken.length > 1 && functionWords.contains(taken.last.toLowerCase())) {
     taken.removeLast();
   }
   if (taken.isEmpty) return null;
@@ -516,8 +534,7 @@ bool _isTruncatedGist(String text, String lang) {
     return true;
   }
   var end = t;
-  while (end.isNotEmpty &&
-      '”"\')]}'.contains(end[end.length - 1])) {
+  while (end.isNotEmpty && '”"\')]}'.contains(end[end.length - 1])) {
     end = end.substring(0, end.length - 1).trimRight();
   }
   if (end.isEmpty) return true;
@@ -957,31 +974,158 @@ const List<String> _importanceCuesEn = [
 ];
 
 /// One sentence, specific to this story — or null (the section hides).
+///
+/// Render-time dedupe (2026-12-23): the engine stamps most stories
+/// with a template why — "মূল তথ্য: <Remember question> <answer>।" —
+/// which restates the Remember card verbatim. That is not a why, so
+/// the section hides. Only a real context/importance statement that
+/// does not restate the headline, the one-liner, a bullet or a
+/// Remember fact renders. [alreadyRendered] carries those surfaces.
 String? deriveWhy(
   Story story,
   String lang,
   String oneLiner,
-  List<String> bullets,
-) {
+  List<String> bullets, {
+  Iterable<String> alreadyRendered = const [],
+}) {
+  final rendered = <String>[
+    oneLiner,
+    ...bullets,
+    ...alreadyRendered,
+  ];
   final why = story.whyIn(lang)?.trim();
   if (why != null && why.isNotEmpty) {
     final first = firstSentence(why);
-    // A why that merely repeats the one-liner adds nothing.
-    if (normalizeFact(first) == normalizeFact(oneLiner)) return null;
+    if (isTemplateWhy(first)) return null;
+    if (isRestatement(first, rendered)) return null;
     return first;
   }
   // Fall back to the last summary sentence that carries an
-  // importance cue — and is not already shown as a bullet.
+  // importance cue — and is not already shown elsewhere.
   final cues = lang == 'bn' ? _importanceCuesBn : _importanceCuesEn;
   final sentences = splitSentences(story.summaryIn(lang));
   for (final s in sentences.reversed) {
     final lower = s.toLowerCase();
     if (!cues.any((c) => lower.contains(c))) continue;
-    if (normalizeFact(s) == normalizeFact(oneLiner)) continue;
-    if (bullets.any((b) => normalizeFact(b) == normalizeFact(s))) continue;
+    if (isTemplateWhy(s)) continue;
+    if (isRestatement(s, rendered)) continue;
     return s;
   }
   return null;
+}
+
+/// Exam-appearance Q/A that adds a distinct exam angle. A pair whose
+/// question restates a Remember tile (the authored exam_qa is the
+/// same label/value pairs as key_facts on current editions) is the
+/// Remember surface wearing a second heading — it hides. A pair
+/// asking something the tiles do not (a definition, a subject/node
+/// angle) survives.
+List<QaPair> distinctExamQa(List<QaPair> qa, List<FactTile> tiles) {
+  final remember = <String>[
+    for (final t in tiles) ...[
+      t.label,
+      '${t.label} ${t.value}',
+      '${t.label} ${t.displayValue}',
+    ],
+  ];
+  final tracker = RenderedTextTracker(remember);
+  return [
+    for (final pair in qa)
+      // Clean questions only: a runaway authored question (the
+      // data carries 50+ word ones) is not an exam angle.
+      if (wordCount(pair.question) <= 25 &&
+          wordCount(pair.answer) <= 14 &&
+          !isRestatement(pair.question, remember) &&
+          tracker.tryAdd('${pair.question} ${pair.answer}'))
+        pair,
+  ];
+}
+
+/// Sticker text (Rudro 2026-12-10): the fact as a STATEMENT from the
+/// article — the tile's own sentence — not a "question: answer"
+/// pair. The tile's `original` is the source sentence, but for some
+/// facts it is a whole passage, so only its first sentence is used,
+/// and only when it is short enough for a sticker and still carries
+/// the figure. Anything else falls back to "label: value".
+String stickerStatement(FactTile tile) {
+  final value = tile.displayValue.trim();
+  final original = tile.original?.trim() ?? '';
+  if (original.isNotEmpty) {
+    final first = firstSentence(original).trim();
+    if (first.isNotEmpty &&
+        first != value &&
+        first.length > value.length + 3 &&
+        first.length <= 110 &&
+        _stickerCarriesFigure(first, value)) {
+      return first;
+    }
+  }
+  return tile.label.isNotEmpty
+      ? '${tile.label}: ${tile.displayValue}'
+      : tile.displayValue;
+}
+
+/// True when [sentence] carries the figure from [value]: the value's
+/// digits (Bengali digits normalised to ASCII) appear in the
+/// sentence. A date fact fails this on purpose — its sentence is
+/// about the story, not the date — so it keeps the question form.
+bool _stickerCarriesFigure(String sentence, String value) {
+  String digits(String s) =>
+      latinizeDigits(s).replaceAll(RegExp(r'[^0-9]'), '');
+  final vd = digits(value);
+  if (vd.isEmpty) return false;
+  return digits(sentence).contains(vd);
+}
+
+/// Stickers that add a distinct statement (2026-12-23). A sticker
+/// restating the headline, the one-liner, or its own Remember
+/// question/answer does not render — on current editions the
+/// sticker sentence IS the one-liner, so most stories now show no
+/// stickers, and that is the point: no surface repeats a fact.
+/// A sticker sentence carrying context none of those surfaces has
+/// still renders (max 3, tile order).
+List<String> distinctStickers(
+  List<FactTile> tiles, {
+  required Iterable<String> alreadyRendered,
+}) {
+  final tracker = RenderedTextTracker(alreadyRendered);
+  final out = <String>[];
+  for (final tile in tiles) {
+    if (out.length >= 3) break;
+    final statement = stickerStatement(tile);
+    if (tracker.isDuplicate(statement)) continue;
+    // Restating its own Remember Q/A is a repeat even when the
+    // statement form differs from the question form: if the
+    // statement carries (almost) all of the label+value content
+    // tokens and adds fewer than 4 content tokens beyond the fact
+    // and everything already rendered, it is that fact again,
+    // however it is worded. A statement with real extra context
+    // is a distinct statement and stays.
+    final factTokens = dedupeTokens('${tile.label} ${tile.displayValue}');
+    final statementTokens = dedupeTokens(statement);
+    final renderedTokens = <String>{
+      for (final r in tracker.rendered) ...dedupeTokens(r),
+    };
+    final extra = statementTokens.difference(factTokens).difference(
+          renderedTokens,
+        );
+    if (factTokens.length >= 3 &&
+        factTokens.intersection(statementTokens).length / factTokens.length >=
+            0.85 &&
+        extra.length < 4) {
+      continue;
+    }
+    if (isRestatement(statement, [
+      tile.label,
+      '${tile.label} ${tile.value}',
+      '${tile.label} ${tile.displayValue}',
+    ])) {
+      continue;
+    }
+    tracker.add(statement);
+    out.add(statement);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -1082,19 +1226,19 @@ StoryLayout buildStoryLayout(Story story, String lang) {
     // an earlier bullet — the mechanical branch below already dedups
     // this way (see deriveWhy). The edition data is never edited for
     // this: restating the lead is legitimate authored content.
-    final oneLinerNorm = normalizeFact(oneLiner);
     for (final b in authoredBullets) {
       if (bullets.length >= 3) break;
       final trimmed = b.trim();
       if (trimmed.isEmpty) continue;
-      final norm = normalizeFact(trimmed);
-      if (norm == oneLinerNorm) continue;
-      if (bullets.any((e) => normalizeFact(e) == norm)) continue;
+      // A bullet restating the gist (exact, contained, or the same
+      // content tokens in statement form) adds nothing.
+      if (isRestatement(trimmed, [oneLiner, ...bullets])) continue;
       bullets.add(trimmed);
     }
   } else {
     for (final s in sentences.skip(1)) {
       if (bullets.length >= 3) break;
+      if (isRestatement(s, [oneLiner, ...bullets])) continue;
       if (wordCount(s) > 28) {
         final splitAt = _splitLongSentence(s);
         for (final part in splitAt) {
@@ -1166,8 +1310,7 @@ StoryLayout buildStoryLayout(Story story, String lang) {
         cleanLabel = _cleanTileLabel(f.value);
         if (cleanLabel.trim().endsWith('%')) cleanLabel = '';
       }
-      final displayValue =
-          _figureWithUnit(tileValue, original, lang: lang);
+      final displayValue = _figureWithUnit(tileValue, original, lang: lang);
       addTile(
         FactTile(
           label: cleanLabel,
@@ -1175,8 +1318,7 @@ StoryLayout buildStoryLayout(Story story, String lang) {
           original: original,
           isNumeric: _hasDigit(tileValue),
           displayValue: displayValue,
-          explanation:
-              _tileExplanation(original, cleanLabel, displayValue),
+          explanation: _tileExplanation(original, cleanLabel, displayValue),
         ),
       );
     }
@@ -1207,20 +1349,43 @@ StoryLayout buildStoryLayout(Story story, String lang) {
   // in the data, so the chart is unchanged from Phase 4.
   final chart = buildChart(figureItems, lang);
   final authoredQa = story.examQaIn(lang);
-  final qa = authoredQa.isNotEmpty
+  final rawQa = authoredQa.isNotEmpty
       ? authoredQa
-          .take(2)
+          .take(4)
           .map((e) => QaPair(question: e.q, answer: e.a))
           .toList()
       : buildQa(tiles, story, lang);
+  // পরীক্ষায় যেভাবে আসে keeps only a distinct exam angle: pairs
+  // restating a Remember tile hide (2026-12-23). Taking 4 authored
+  // pairs before filtering lets a distinct later pair survive
+  // instead of being crowded out by two Remember repeats.
+  final qa = distinctExamQa(rawQa, tiles).take(2).toList();
   final authoredCloze = story.recallCardsIn(lang);
   final cloze = authoredCloze.isNotEmpty
       ? authoredCloze
+          // Meta cards ("মতামতটি কোথায় প্রকাশিত হয়েছে: ______")
+          // test the publication, not the news, and runaway
+          // sentence-length answers are not recall cards.
+          .where((c) =>
+              c.cloze.contains('______') &&
+              wordCount(c.answer) <= 8 &&
+              wordCount(c.cloze.replaceAll('______', '')) >= 4 &&
+              !c.cloze.contains('প্রকাশিত হয়েছে') &&
+              !c.cloze.contains('প্রকাশ করেছে'))
           .take(2)
           .map((c) => ClozeCard(text: c.cloze, answer: c.answer))
           .toList()
       : buildCloze([...keyFactItems, ...figureItems, ...factItems]);
-  final why = deriveWhy(story, lang, oneLiner, bullets);
+  final why = deriveWhy(
+    story,
+    lang,
+    oneLiner,
+    bullets,
+    alreadyRendered: [
+      story.headlineIn(lang),
+      for (final t in tiles) '${t.label} ${t.displayValue}',
+    ],
+  );
 
   return StoryLayout(
     oneLiner: oneLiner,
