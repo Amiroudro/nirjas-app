@@ -142,7 +142,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('summary levels: 30s shows the real one-liner', (tester) async {
+  testWidgets('compact story page shows the real one-liner, no tiers',
+      (tester) async {
     final edition = sharedState.selectedEdition!;
     final story = edition.stories.first;
     await tester.pumpWidget(_host(
@@ -153,11 +154,10 @@ void main() {
           initialDepth: ReadingDepth.twoMin),
     ));
     await _pump(tester);
-    expect(find.text('৩০ সেকেন্ড'), findsOneWidget);
-    expect(find.text('২ মিনিট'), findsOneWidget);
-    expect(find.text('বিস্তারিত'), findsOneWidget);
-    await tester.tap(find.text('৩০ সেকেন্ড'));
-    await _pump(tester);
+    // Length tiers removed 2026-12-23 (compact story-first layout).
+    expect(find.text('৩০ সেকেন্ড'), findsNothing);
+    expect(find.text('২ মিনিট'), findsNothing);
+    expect(find.text('বিস্তারিত'), findsNothing);
     final one = story.oneLinerIn('bn');
     if (one != null) expect(find.text(one), findsOneWidget);
     expect(tester.takeException(), isNull);

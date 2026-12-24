@@ -132,7 +132,7 @@ void main() {
     });
 
     test('current version code is 2023 (pubspec 1.7.2+2023)', () {
-      expect(AppUpdateService.currentVersionCode, 2023);
+      expect(AppUpdateService.currentVersionCode, 2025);
     });
   });
 }

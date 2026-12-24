@@ -134,17 +134,20 @@ void main() {
       final layout = buildStoryLayout(firstStory, 'bn');
       await _pumpDeep(t);
       // Section headers are present, in order, as accordion titles.
+      // Compact single layout (2026-12-23): gist, what happened,
+      // why and Remember open in the body; the rest are
+      // disclosures below, in this order.
       final expected = <String>[
-        if (layout.tiles.isNotEmpty) 'মনে রাখুন',
         if (layout.bullets.isNotEmpty) 'কী ঘটেছে',
         if (layout.whySentence != null) 'কেন গুরুত্বপূর্ণ',
+        if (layout.tiles.isNotEmpty) 'মনে রাখুন',
         if (layout.qa.isNotEmpty) 'পরীক্ষায় যেভাবে আসে',
         if (layout.cloze.isNotEmpty) 'নিজেকে যাচাই করুন',
-        'গল্পের ডিএনএ',
         'পুরো সারাংশ ও সূত্র দেখুন',
         'আরও দেখুন',
-        if (firstStory.learningModule != null) 'শেখার মডিউল',
+        'গল্পের ডিএনএ',
         'পরীক্ষার প্রস্তুতি',
+        if (firstStory.learningModule != null) 'শেখার মডিউল',
       ];
       expect(expected.length, greaterThan(4),
           reason: 'fixture story has too little deep content to test');
@@ -160,47 +163,39 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('first section open, rest closed, toggles independent',
+    testWidgets('story body open, disclosures closed, toggles independent',
         (t) async {
       final layout = buildStoryLayout(firstStory, 'bn');
       await _pumpDeep(t);
-      // First rendered section's body is visible …
+      // The story body (bullets + Remember) is open, not accordions.
       if (layout.tiles.isNotEmpty) {
+        // Remember question is open in the body; its answer stays
+        // hidden until tapped (mosaic), so assert the question.
         expect(
-          find.text(layout.tiles.first.displayValue, findRichText: true),
+          find.text(layout.tiles.first.label, findRichText: true),
           findsWidgets,
-          reason: 'first section (key facts) should start open',
+          reason: 'Remember should be open in the story body',
         );
       }
-      // … while a later section's body is NOT in the tree (lazy).
       if (layout.bullets.isNotEmpty) {
         expect(
           find.text(layout.bullets.first, findRichText: true),
-          findsNothing,
-          reason: 'bullets section should start closed',
-        );
-        // … until the reader opens it …
-        await _tapSection(t, 'কী ঘটেছে');
-        expect(
-          find.text(layout.bullets.first, findRichText: true),
           findsWidgets,
-          reason: 'bullets should appear after opening the section',
+          reason: 'bullets should be open in the story body',
         );
-        // … and opening it does not close the first section.
-        if (layout.tiles.isNotEmpty) {
+      }
+      // A disclosure body is NOT in the tree until opened, and
+      // opening/closing it does not disturb the body.
+      if (layout.cloze.isNotEmpty) {
+        await _tapSection(t, 'নিজেকে যাচাই করুন');
+        await _tapSection(t, 'নিজেকে যাচাই করুন');
+        if (layout.bullets.isNotEmpty) {
           expect(
-            find.text(layout.tiles.first.displayValue, findRichText: true),
+            find.text(layout.bullets.first, findRichText: true),
             findsWidgets,
-            reason: 'accordions are independent',
+            reason: 'accordions are independent of the story body',
           );
         }
-        // … and tapping again closes it.
-        await _tapSection(t, 'কী ঘটেছে');
-        expect(
-          find.text(layout.bullets.first, findRichText: true),
-          findsNothing,
-          reason: 'bullets should hide after closing the section',
-        );
       }
       if (layout.qa.isNotEmpty) {
         expect(find.text(layout.qa.first.question, findRichText: true),

@@ -289,8 +289,8 @@ void main() {
       expect(find.byType(ClaimAnatomySection), findsOneWidget);
       expect(find.byType(ClaimSentenceText), findsOneWidget);
       expect(find.byType(PrecedentSection), findsOneWidget);
-      // The Exam Capsule lives inside the DNA page now (after §6).
-      expect(find.textContaining('NIRJAS'), findsOneWidget);
+      // Masthead removed in the compact layout (2026-12-23).
+      expect(find.textContaining('NIRJAS'), findsNothing);
     });
 
     testWidgets('constellation renders where the story has one',
@@ -362,18 +362,16 @@ void main() {
       final edition = _edition('2026-11-17');
       final story = _story('2026-11-17', 'CA03');
       await _pumpStory(tester, edition, story, tts: fake);
-      expect(find.textContaining('Listen to Audio Narration'), findsOneWidget);
-      // Estimated duration is labelled as an estimate on the button.
-      final label = tester.widget<Text>(
-        find.textContaining('Listen to Audio Narration'),
-      );
-      expect(label.data, contains('est.'));
+      expect(find.textContaining('Listen •'), findsOneWidget);
+      // Compact chip shows the duration; the full semantics label
+      // marks it as an estimate.
+      expect(find.bySemanticsLabel(RegExp(r'est\.')), findsOneWidget);
       // The button sits below the banner; scroll it clear of the
       // bottom action bar before tapping.
       await tester
-          .ensureVisible(find.textContaining('Listen to Audio Narration'));
+          .ensureVisible(find.textContaining('Listen •'));
       await tester.pump();
-      await tester.tap(find.textContaining('Listen to Audio Narration'));
+      await tester.tap(find.textContaining('Listen •'));
       await tester.pump();
       expect(fake.speakCalls, 1);
       expect(fake.spoken, isNotNull);
@@ -382,7 +380,7 @@ void main() {
       await tester.tap(find.textContaining('Pause narration'));
       await tester.pump();
       expect(fake.stopCalls, greaterThanOrEqualTo(1));
-      expect(find.textContaining('Listen to Audio Narration'), findsOneWidget);
+      expect(find.textContaining('Listen •'), findsOneWidget);
     });
 
     testWidgets('tap-a-word popover shows the real entry, IPA included',
@@ -471,10 +469,9 @@ void main() {
       await _pumpStory(tester, edition, story);
       expect(find.textContaining(bnHeadline), findsWidgets);
       expect(find.textContaining(enHeadline), findsNothing);
-      // Phase 3: the parallel toggle is a chip ('Off'/'On'), not a
-      // Switch.
+      // Compact layout: parallel is one chip in the action row.
       final parallelOff = find.byWidgetPredicate(
-        (w) => w is NirjasChip && w.label == 'Off',
+        (w) => w is NirjasChip && w.label == 'Parallel',
       );
       expect(parallelOff, findsOneWidget);
       await tester.ensureVisible(parallelOff);
