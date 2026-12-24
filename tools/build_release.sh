@@ -3,7 +3,7 @@
 #
 # Runs BOTH edition validators BEFORE any build, then analyze, tests
 # and the split-per-ABI release build:
-#   1. python3 ../tools/validate_editions.py  (repo-root data gate)
+#   1. python3 tools/validate_editions.py  (edition data gate)
 #   2. dart tools/validate_bangla.dart        (Phase 4 Bengali gate)
 # Either validator failing — or missing — stops the build here
 # (set -e): a bad edition can never ship, and a missing validator
@@ -31,8 +31,9 @@ export JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true"
 export GRADLE_OPTS="-Djava.net.preferIPv4Stack=true"
 
 echo "== Phase 5 gate: edition validator =="
-# Lives at the REPO root (tools/validate_editions.py), run from there.
-python3 ../tools/validate_editions.py
+# In-repo copy (2026-12-24); production tree may also carry one at
+# ../tools — the in-repo copy validates the same bundle.
+python3 tools/validate_editions.py
 echo "== Phase 4 gate: Bengali validator =="
 dart tools/validate_bangla.dart
 echo "== version sync: pubspec vs app_update_service =="

@@ -314,7 +314,7 @@ void main() {
           .toList();
     });
 
-    testWidgets('30s view shows the summary AND the deep sections',
+    testWidgets('compact view shows the summary AND the deep sections',
         (tester) async {
       await tester.pumpWidget(MaterialApp(
         theme: buildLightTheme(),
@@ -326,15 +326,16 @@ void main() {
         ),
       ));
       await tester.pump(const Duration(milliseconds: 100));
-      // Segmented control exists.
-      expect(find.text('৩০ সেকেন্ড'), findsOneWidget);
-      expect(find.text('বিস্তারিত'), findsOneWidget);
+      // Length tiers removed 2026-12-23.
+      expect(find.text('৩০ সেকেন্ড'), findsNothing);
+      expect(find.text('বিস্তারিত'), findsNothing);
       // Deep content is present on the SAME page in the 30s view:
       // timeline + knowledge-map sections are listed, not hidden.
       expect(find.text('ঘটনার সময়রেখা'), findsWidgets);
       expect(find.text('জ্ঞান মানচিত্র'), findsWidgets);
-      // Exam relevance badge shows the WHY, never a bare number.
-      expect(find.text('পরীক্ষার প্রাসঙ্গিকতা'), findsWidgets);
+      // Generic exam-relevance badge hides (2026-12-23): only a
+      // specific syllabus/node angle renders it.
+      expect(find.text('পরীক্ষার প্রাসঙ্গিকতা'), findsNothing);
       expect(find.text('প্রমাণ দেখুন'), findsWidgets);
       expect(tester.takeException(), isNull);
     });

@@ -106,7 +106,11 @@ void main() {
         for (final card in layout.cloze) {
           expect(card.text, contains('______'));
           expect(card.answer, isNotEmpty);
-          expect(RegExp(r'[0-9০-৯]').hasMatch(card.answer), isTrue);
+          // Authored recall answers may be a name/place, not only
+          // a number; they must stay short (no sentence answers,
+          // no publication-meta cards).
+          expect(wordCount(card.answer), lessThanOrEqualTo(8));
+          expect(card.text, isNot(contains('প্রকাশিত হয়েছে')));
           // The blanked sentence still has context around the blank.
           expect(wordCount(card.text.replaceAll('______', '')),
               greaterThanOrEqualTo(4));
@@ -153,9 +157,22 @@ void main() {
     expect(layout.tiles.any((t) => t.original != null), isTrue);
     // Cloze blanks a number from the figures.
     expect(layout.cloze, isNotEmpty);
-    expect(layout.qa, isNotEmpty);
+    // Exam Q/A that merely restates Remember hides (2026-12-23);
+    // the QR story's authored pairs are its Remember facts.
+    expect(
+      layout.qa.every((q) => layout.tiles
+          .every((t) => normalizeFact(q.question) != normalizeFact(t.label))),
+      isTrue,
+    );
     expect(layout.whySentence, isNotNull);
-    expect(layout.bullets.length, greaterThanOrEqualTo(2));
+    // Bullets that restate the one-liner are dropped (2026-12-23
+    // dedupe), so the QR story keeps its one distinct bullet.
+    expect(layout.bullets.length, greaterThanOrEqualTo(1));
+    expect(
+      layout.bullets.every(
+          (b) => normalizeFact(b) != normalizeFact(layout.oneLiner)),
+      isTrue,
+    );
   });
 
   test('coverage: how many stories get tiles / chart / QA / cloze', () {

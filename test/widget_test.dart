@@ -402,14 +402,16 @@ void main() {
     await _pump(tester);
   }
 
-  testWidgets('story detail: sections in mockup order', (tester) async {
+  testWidgets('story detail: sections in compact story-first order', (tester) async {
     await pumpQrStory(tester);
+    // Compact story-first order (2026-12-23): gist, what happened,
+    // why (distinct only), Remember, then disclosures. Exam Q/A
+    // that restates Remember hides, so it is not in this list.
     const labels = [
       'এক লাইনে',
-      'মনে রাখুন',
       'কী ঘটেছে',
       'কেন গুরুত্বপূর্ণ',
-      'পরীক্ষায় যেভাবে আসে',
+      'মনে রাখুন',
       'নিজেকে যাচাই করুন',
       'পুরো সারাংশ ও সূত্র দেখুন',
     ];
