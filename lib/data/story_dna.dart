@@ -65,6 +65,7 @@ library;
 import '../models.dart';
 import '../widgets/living_facts_badge.dart';
 import 'link_index.dart';
+import 'story_dedupe.dart';
 
 /// What kind of thing an involved item is.
 enum DnaInvolvedKind { person, institution, place, concept, figure }
@@ -256,7 +257,9 @@ class StoryDna {
     for (final t in [
       story.summary,
       story.detail,
-      story.whyItMatters,
+      // Template why restates a Remember card, not verified text
+      // for consequences/unresolved derivation (2026-12-23).
+      if (!isTemplateWhy(story.whyItMatters ?? '')) story.whyItMatters,
     ]) {
       if (t != null && t.trim().isNotEmpty) parts.add(t);
     }

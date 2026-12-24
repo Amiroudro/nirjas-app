@@ -32,3 +32,28 @@ ios/.symlinks/
 # can never be updated on Play Store again. Back it up separately.
 sarangsho-plus-release.keystore
 keystore.properties
+
+# Local backups / scratch — never part of the source tree
+*.bak-*
+assets-editions-backup-*/
+test/failures/
+tools/__pycache__/
+
+# Binary assets held off-repo (snapshot pushes are UTF-8 only).
+# Exact files + SHA-256: docs/ASSETS_MANIFEST.md. How to obtain:
+# README "Binary assets". Force-add (git add -f) only if Rudro
+# decides to move the repo to full-git binary tracking.
+assets/fonts/*.ttf
+assets/brand/*.jpg
+android/app/src/main/res/mipmap-*/*.png
+android/gradle/wrapper/gradle-wrapper.jar
+android/local-maven/**/*.jar
+android/local-maven/**/*.aar
+
+# Edition bundle (~25 MB, churns daily): live truth is
+# Amiroudro/nirjas-editions; fetch with tools/fetch_bundle.py.
+assets/editions/
+
+# Golden-test images are binary and regenerable
+# (flutter test --update-goldens); the test code is tracked.
+test/goldens/

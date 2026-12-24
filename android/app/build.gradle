@@ -124,12 +124,16 @@ def findDart() {
 
 tasks.register('validateEditions') {
     doLast {
-        // Edition validator lives at the REPO root (nirjas/tools);
-        // the Bengali validator lives under app/tools.
-        def repoToolsDir = "${rootProject.projectDir}/../../tools"
+        // Edition validator: prefer the copy in this repo
+        // (app/tools, added 2026-12-24 so a clean nirjas-app checkout
+        // can release-build); fall back to the production tree's
+        // repo-root copy (nirjas/tools). Bengali validator: app/tools.
         def appToolsDir = "${rootProject.projectDir}/../tools"
+        def editionValidator = new File("${appToolsDir}/validate_editions.py").exists()
+            ? "${appToolsDir}/validate_editions.py"
+            : "${rootProject.projectDir}/../../tools/validate_editions.py"
         exec {
-            commandLine 'python3', "${repoToolsDir}/validate_editions.py"
+            commandLine 'python3', editionValidator
         }
         exec {
             commandLine findDart(), "${appToolsDir}/validate_bangla.dart"
