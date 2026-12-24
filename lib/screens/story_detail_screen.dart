@@ -20,8 +20,6 @@
 /// side padding 20, section gap 30. Dark mode matches the structure.
 library;
 
-import '../data/twin_compare.dart';
-import '../widgets/compare_view.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -42,10 +40,12 @@ import '../data/quiz_option_validity.dart';
 import '../data/precedent_explorer.dart';
 import '../data/sections.dart';
 import '../data/story_constellation.dart';
+import '../data/story_dedupe.dart';
 import '../data/story_dna.dart';
 import '../data/story_layout.dart';
 import '../data/story_lenses.dart';
 import '../data/strings.dart';
+import '../data/twin_compare.dart';
 import '../data/word_index.dart';
 import '../models.dart';
 import '../widgets/study_session.dart';
@@ -53,13 +53,13 @@ import '../services/low_data_service.dart';
 import '../services/share_service.dart';
 import '../services/tts_service.dart';
 import '../state/app_state.dart';
-import '../design/banner_art.dart';
 import '../widgets/app_links.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/nirjas_components.dart';
 import '../widgets/nirjas_header.dart';
 import '../widgets/remember_mosaic.dart';
 import '../widgets/claim_anatomy_cards.dart';
+import '../widgets/compare_view.dart';
 import '../widgets/concept_chain_section.dart';
 import '../widgets/entity_passport_card.dart';
 import '../widgets/evidence_drawer.dart';
@@ -76,7 +76,6 @@ import '../widgets/story_card.dart';
 import 'concept_chain_screen.dart';
 import 'event_timeline_screen.dart';
 import 'vocabulary_lab_screen.dart';
-import 'hub_widgets.dart';
 import 'knowledge_data_screen.dart';
 import 'learning_module_section.dart';
 import 'visual_builder_screen.dart';
@@ -132,37 +131,6 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
 
   /// Collapsed "পুরো সারাংশ ও সূত্র দেখুন" section.
   bool _summaryOpen = false;
-
-  /// Layered reading depth (§4). Phase 3: the depth is NOT local
-  /// state any more — it comes from the AppState contract
-  /// ([AppState.readingTier], '30s' / '2min' / 'detailed', default
-  /// '2min'), so the tier switch remembers the user's last tier
-  /// (§7.5). [ReadingDepth] stays as the local mapping enum, and
-  /// [StoryDetailScreen.initialDepth] stays for API compatibility
-  /// but no longer drives the view.
-  ReadingDepth get _depth =>
-      _depthForTier(_tierFromContract(_state.readingTier));
-
-  /// AppState contract (implemented in the integration copy):
-  /// `state.readingTier` ('30s' / '2min' / 'detailed') and
-  /// `state.setReadingTier(String)`.
-  NirjasTier _tierFromContract(String tier) => switch (tier) {
-        '30s' => NirjasTier.sec30,
-        'detailed' => NirjasTier.detailed,
-        _ => NirjasTier.min2,
-      };
-
-  ReadingDepth _depthForTier(NirjasTier tier) => switch (tier) {
-        NirjasTier.sec30 => ReadingDepth.quick,
-        NirjasTier.min2 => ReadingDepth.twoMin,
-        NirjasTier.detailed => ReadingDepth.deep,
-      };
-
-  String _contractStringForTier(NirjasTier tier) => switch (tier) {
-        NirjasTier.sec30 => '30s',
-        NirjasTier.min2 => '2min',
-        NirjasTier.detailed => 'detailed',
-      };
 
   /// "Explain simply" layer (§4): short Bengali paragraphs built
   /// ONLY from the story's own summary/facts, shown in a clearly
@@ -1344,14 +1312,17 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
     final paper = AppColors.storyPaperFor(brightness);
     final ink = AppColors.inkFor(brightness);
     final accent = AppColors.storyAccentFor(brightness);
-    // Text accent (Stage 4 token split): labels, tile values, Q→A
-    // answers and cloze text use this, not the fill accent — the
-    // fill accent as text is 2.10:1 on the dark story paper.
-    final textAccent = AppColors.storyTextAccentFor(brightness);
     final hairline = AppColors.storyHairlineFor(brightness);
     final bookmarked = _state.isStoryBookmarked(edition.date, story.id);
     final read = _state.isStoryRead(edition.date, story.id);
     final section = sectionFor(story.category);
+    // Render-time dedupe (2026-12-23): stickers only when they add
+    // a statement the headline / one-liner / Remember cards do not
+    // already carry. On current editions that is usually none.
+    final stickers = distinctStickers(
+      layout.tiles,
+      alreadyRendered: [story.headlineIn(newsLang), layout.oneLiner],
+    );
 
     // Sweep 2026-11-28: at 200% text the word "reviewed" alone is
     // wider than a half-width button's text column, so "Mark as
@@ -1388,55 +1359,42 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
       factLedger: _state.factLedger,
     );
 
+    // Compact story-first layout (Rudro 2026-12-23, second
+    // complaint): no masthead, no length tiers, no duplicate
+    // category/source pills. One meta line, then the story itself:
+    // gist, what happened, why (only when distinct), Remember,
+    // practice, evidence — deep material behind disclosures below.
     final sections = <Widget>[
       _MetaLine(
-        category: sectionName(section, lang),
+        // Category already sits in the typographic hero; with an
+        // image banner it appears here instead — once either way.
+        category: _showTypographicBanner ? null : sectionName(section, lang),
         date: _metaDate(newsLang),
         source: story.sourcePublications.isNotEmpty
             ? story.sourcePublications.first
             : null,
-        level: story.relevanceLevel,
         lang: lang,
         onCategoryTap: _topicHasOthers() ? _openTopicStories : null,
       ),
-      // §9.3: category and source tags under the meta line.
-      const SizedBox(height: AppSpacing.s12),
-      Wrap(
-        spacing: AppSpacing.s8,
-        runSpacing: AppSpacing.s8,
-        children: [
-          NirjasTag(
-            label: sectionName(section, lang),
-            fill: _categoryFill(section),
-          ),
-          if (story.sourcePublications.isNotEmpty)
-            NirjasTag(label: story.sourcePublications.first),
-        ],
-      ),
-      // With a banner image the headline sits below the meta line,
-      // as before. Without one it lives inside the typographic
-      // banner above — never in both places.
       if (!_showTypographicBanner) ...[
-        const SizedBox(height: AppSpacing.s12),
+        const SizedBox(height: AppSpacing.s8),
         Hero(
           tag: _heroTag,
           child: Material(
             type: MaterialType.transparency,
             child: Text(
               story.headlineIn(newsLang),
-              style: AppType.displayL.copyWith(color: ink),
+              style: AppType.storyHeadline.copyWith(color: ink),
             ),
           ),
         ),
       ],
-      const SizedBox(height: AppSpacing.sectionGap),
       // The 'এক লাইনে' row is hidden entirely when there is no
-      // complete gist to show (an absent row is better than a
-      // cut-off fragment — one-liner audit recommendation).
+      // complete gist to show.
       if (layout.oneLiner.trim().isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.s16),
         StoryLabelHeading(label: t('oneLiner')),
         const SizedBox(height: AppSpacing.s8),
-        // §9.3 essence block: the one-line takeaway on a sage block.
         NirjasBlock(
           fill: NirjasFill.sage,
           child: Text(
@@ -1445,20 +1403,15 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
             style: AppType.storyOneLiner.copyWith(color: ink),
           ),
         ),
-        // §7.4 key-fact stickers: at most three, alternating tilt,
-        // from the story's own fact tiles (label + value).
-        if (layout.tiles.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.s16),
+        if (stickers.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.s12),
           Wrap(
             spacing: AppSpacing.s12,
             runSpacing: AppSpacing.s12,
             children: [
-              for (var i = 0; i < layout.tiles.length && i < 3; i++)
+              for (var i = 0; i < stickers.length; i++)
                 NirjasSticker(
-                  label: storyDigits(
-                    _stickerStatement(layout.tiles[i]),
-                    newsLang,
-                  ),
+                  label: storyDigits(stickers[i], newsLang),
                   fill: const [
                     NirjasFill.sand,
                     NirjasFill.sky,
@@ -1470,24 +1423,58 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
           ),
         ],
       ],
-      // Exam Capsule: the relevance badge + source line now live
-      // inside the DNA block (capsuleSlot, after §6) — see
-      // _dnaBlock. The evidence button stays here, above the tiles.
-      const SizedBox(height: AppSpacing.s20),
-      _ViewEvidenceButton(story: story, state: _state),
-      _relatedReading(),
+      if (layout.bullets.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.s20),
+        StoryLabelHeading(label: t('whatHappened')),
+        const SizedBox(height: AppSpacing.s8),
+        for (var i = 0; i < layout.bullets.length; i++)
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: i < layout.bullets.length - 1 ? AppSpacing.s8 : 0,
+            ),
+            child: _LinkedBulletRow(
+              text: layout.bullets[i],
+              lang: newsLang,
+              style: AppType.storyBody.copyWith(color: ink),
+              accent: accent,
+              linkIndex: _linkIndex,
+              onWordTap: _onWordTap,
+            ),
+          ),
+      ],
+      if (layout.whySentence != null) ...[
+        const SizedBox(height: AppSpacing.s20),
+        StoryLabelHeading(label: t('whyItMatters')),
+        const SizedBox(height: AppSpacing.s8),
+        Text(
+          storyDigits(layout.whySentence!, newsLang),
+          textAlign: TextAlign.justify,
+          style: AppType.storyBody.copyWith(color: ink),
+        ),
+      ],
+      if (layout.tiles.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.s20),
+        StorySectionHeading(title: t('remember')),
+        const SizedBox(height: AppSpacing.s12),
+        RememberSection(
+          tiles: layout.tiles,
+          lang: newsLang,
+          onCustomize: () => _openRememberBuilder(context, _state),
+        ),
+        if (layout.chart != null) ...[
+          const SizedBox(height: AppSpacing.s16),
+          _BarChart(chart: layout.chart!, lang: newsLang),
+        ],
+      ],
+      const SizedBox(height: AppSpacing.s16),
       StudySession(
         key: ValueKey('study-${edition.date}-${story.id}-$newsLang'),
         story: story,
         lang: newsLang,
         onMark: (card, remembered) {
-          // Practice everywhere (all editions, Rudro 2026-12-19);
-          // missed cards persist into revision, মনে ছিল on a
-          // previously missed card reschedules/clears it.
           if (remembered) {
             _state.recordMissedStudyCardReview(
-              _state.missedStudyCardKey(
-                  edition.date, story.id, card.question),
+              _state.missedStudyCardKey(edition.date, story.id, card.question),
               remembered: true,
             );
           } else {
@@ -1502,12 +1489,17 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
           }
         },
       ),
-      // বিস্তারিত redesign (2026-11-28): the post-lead body is
-      // grouped into NirjasAccordion sections — the same component
-      // as the 30s / 2min disclosures below, first section open,
-      // rest closed. All content is kept, only organised and
-      // collapsible; see [_deepSections].
-      ..._deepSections(layout, ink, accent, textAccent, hairline),
+      const SizedBox(height: AppSpacing.s12),
+      _ExamRelevanceBadge(
+        story: story,
+        lang: lang,
+        pastPaperLinks: _pastPaperLinks,
+      ),
+      const SizedBox(height: AppSpacing.s8),
+      _SourceVerifiedLine(story: story, lang: newsLang),
+      const SizedBox(height: AppSpacing.s8),
+      _ViewEvidenceButton(story: story, state: _state),
+      _deepDisclosures(layout),
       const SizedBox(height: AppSpacing.s24),
     ];
 
@@ -1545,6 +1537,10 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
                   offerTapToLoad: _offerBannerTapToLoad,
                   onTapToLoad: () =>
                       setState(() => _bannerLoadRequested = true),
+                  // Category lives in the hero now; keep it a topic
+                  // link exactly as the old meta line was.
+                  onCategoryTap:
+                      _topicHasOthers() ? _openTopicStories : null,
                   onImageError: () {
                     if (!_bannerImageFailed) {
                       setState(() => _bannerImageFailed = true);
@@ -1559,98 +1555,54 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.screen,
-                        AppSpacing.screen,
+                        AppSpacing.s12,
                         AppSpacing.screen,
                         0,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Redesign masthead (2026-11-27): NIRJAS
-                          // wordmark (not TDS), the edition line with
-                          // the story's real edition date, and the
-                          // story's real category as a tag. Cream
-                          // paper + serif headline are this page's
-                          // existing tokens, in both themes.
-                          //
-                          // The wordmark is a bare Text with a FIXED
-                          // text scaler (1.0): it is a brand mark, like
-                          // a logo image, not body copy. A FittedBox
-                          // (scaleDown) was tried twice (Wrap, then
-                          // Row) and both times rendered the wordmark
-                          // as a solid terracotta bar with no letters
-                          // — proven in isolation by a probe test that
-                          // pumped just this Row (FittedBox 119.3x25,
-                          // Text 181.5x38, golden showed the bar).
-                          // With the scaler fixed, at 200% text the
-                          // 30px face still measures 181.5px, so the
-                          // row fits and the tag truncates inside its
-                          // share instead of overflowing (the tag is a
-                          // pinned one-line component, §7.3; the full
-                          // section name is also the banner eyebrow
-                          // directly above). The tag gets flex 3 so
-                          // the longest section names fit whole at
-                          // 100% ("অর্থনীতি ও ব্যাংকিং" needs ~119px).
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
+                          // Compact action row (2026-12-23): audio,
+                          // parallel reading and সহজ ব্যাখ্যা share
+                          // ONE row of chips under the hero. No
+                          // masthead, no tier switch — the story
+                          // starts in the first screen.
+                          Wrap(
+                            spacing: AppSpacing.s8,
+                            runSpacing: AppSpacing.s8,
                             children: [
-                              Text(
-                                'NIRJAS',
-                                textScaler: const TextScaler.linear(1.0),
-                                style: AppType.mastheadSerif.copyWith(
-                                  color: textAccent,
+                              if (_audioAvailable)
+                                Semantics(
+                                  button: true,
+                                  label: _narrationPlaying
+                                      ? 'Pause narration'
+                                      : 'Listen to Audio Narration '
+                                          '(est. ${_estimateDuration(_narrationText)})',
+                                  child: NirjasChip(
+                                  label:
+                                      '${_narrationPlaying ? t('audioPause') : (lang == 'bn' ? 'শুনুন' : 'Listen')} • ${storyDigits(_estimateDuration(_narrationText), lang)}',
+                                    selected: _narrationPlaying,
+                                    onSelected: (_) => _toggleNarration(),
+                                  ),
                                 ),
+                              NirjasChip(
+                                label:
+                                    lang == 'bn' ? 'সমান্তরাল পাঠ' : 'Parallel',
+                                selected: _parallel,
+                                onSelected: (v) =>
+                                    setState(() => _parallel = v),
                               ),
-                              const Spacer(),
-                              Flexible(
-                                flex: 3,
-                                child: NirjasTag(
-                                  label: sectionName(section, lang),
-                                  fill: _categoryFill(section),
+                              NirjasChip(
+                                label: _explainSimply
+                                    ? 'সহজ ব্যাখ্যা লুকান'
+                                    : 'সহজ ব্যাখ্যা',
+                                selected: _explainSimply,
+                                onSelected: (_) => setState(
+                                  () => _explainSimply = !_explainSimply,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: AppSpacing.s4),
-                          Text(
-                            '${t('storyMastheadEdition')} • ${_metaDate(newsLang)}',
-                            style: AppType.caption.copyWith(
-                              color: AppColors.secondaryFor(brightness),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.s16),
-                          // §7.5 tier switch: one page, three depths.
-                          // The value lives in AppState (contract:
-                          // `state.readingTier` / `state.setReadingTier`)
-                          // so the last tier is remembered. One
-                          // ScrollController serves all depths, so
-                          // switching keeps the scroll position and
-                          // animates the extra content in.
-                          NirjasTierSwitch(
-                            value: _tierFromContract(_state.readingTier),
-                            onChanged: (tier) {
-                              _state.setReadingTier(
-                                _contractStringForTier(tier),
-                              );
-                              setState(() {});
-                            },
-                          ),
-                          const SizedBox(height: AppSpacing.s8),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: NirjasChip(
-                              label: _explainSimply
-                                  ? 'সহজ ব্যাখ্যা লুকান'
-                                  : 'সহজ করে বুঝিয়ে দিন',
-                              selected: _explainSimply,
-                              onSelected: (_) => setState(
-                                () => _explainSimply = !_explainSimply,
-                              ),
-                            ),
-                          ),
-                          // Memory Bridge: below the headline area,
-                          // above the body — only when a read related
-                          // story exists; dismissible, on-phone only.
                           if (bridge != null) ...[
                             const SizedBox(height: AppSpacing.s12),
                             MemoryBridgeCard(
@@ -1666,123 +1618,28 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
                               onDismissed: () => setState(() {}),
                             ),
                           ],
-                          // Audio narration (redesign): device TTS,
-                          // estimated duration, play/pause; stops on
-                          // exit (see dispose). §13.7: the whole block
-                          // is hidden when narration is unavailable —
-                          // the control never advertises what does not
-                          // work. Parallel toggle below it switches
-                          // EN/BN side-by-side reading.
-                          if (_audioAvailable) ...[
+                          if (_explainSimply) ...[
                             const SizedBox(height: AppSpacing.s12),
-                            NirjasButton(
-                              // Duration through storyDigits: in Bengali
-                              // mode '0:58' must render as '০:৫৮'
-                              // (phase4, 2026-11-27).
-                              label:
-                                  '${_narrationPlaying ? t('audioPause') : t('audioListen')} • ${t('audioEstimate').replaceAll('{time}', storyDigits(_estimateDuration(_narrationText), lang))}',
-                              variant: NirjasButtonVariant.secondary,
-                              icon: _narrationPlaying
-                                  ? Icons.pause
-                                  : Icons.play_arrow,
-                              onPressed: _toggleNarration,
-                            ),
-                            const SizedBox(height: AppSpacing.s4),
-                            Text(
-                              t('audioDeviceVoice'),
-                              style: AppType.caption.copyWith(
-                                color: AppColors.secondaryFor(brightness),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: AppSpacing.s12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  t('storyParallel'),
-                                  style: AppType.bodyStrong.copyWith(
-                                    color: ink,
-                                  ),
-                                ),
-                              ),
-                              NirjasChip(
-                                label: _parallel
-                                    ? (lang == 'bn' ? 'চালু' : 'On')
-                                    : (lang == 'bn' ? 'বন্ধ' : 'Off'),
-                                selected: _parallel,
-                                onSelected: (v) =>
-                                    setState(() => _parallel = v),
-                              ),
-                            ],
-                          ),
-                          if (_explainSimply)
                             _SimpleExplanation(
                               story: story,
                               layout: layout,
                               lang: newsLang,
                             ),
-                          const SizedBox(height: AppSpacing.s16),
-                          AnimatedSize(
-                            duration: AppMotion.fast,
-                            curve: AppMotion.curve,
-                            child: AnimatedSwitcher(
-                              duration: AppMotion.fast,
-                              child: _parallel
-                                  ? _ParallelReading(
-                                      key: const ValueKey('parallel'),
-                                      story: story,
-                                      state: _state,
-                                      linkIndex: _linkIndex,
-                                      onWordTap: _onWordTap,
-                                    )
-                                  : switch (_depth) {
-                                      ReadingDepth.quick => _QuickReading(
-                                          key: const ValueKey('quick'),
-                                          story: story,
-                                          layout: layout,
-                                          lang: newsLang,
-                                          ink: ink,
-                                          textAccent: textAccent,
-                                          pastPaperLinks: _pastPaperLinks,
-                                          state: _state,
-                                          // The typographic banner already
-                                          // shows the headline; the image
-                                          // banner does not.
-                                          showHeadline: !_showTypographicBanner,
-                                          // ONE article page (Rudro 22:15):
-                                          // the full detailed content lives
-                                          // on this page below the summary,
-                                          // as disclosures (closed by
-                                          // default) — never a separate page.
-                                          below: _deepDisclosures(layout),
-                                        ),
-                                      ReadingDepth.twoMin => _TwoMinReading(
-                                          key: const ValueKey('twoMin'),
-                                          story: story,
-                                          layout: layout,
-                                          lang: newsLang,
-                                          ink: ink,
-                                          textAccent: textAccent,
-                                          pastPaperLinks: _pastPaperLinks,
-                                          state: _state,
-                                          // The typographic banner already
-                                          // shows the headline; the image
-                                          // banner does not.
-                                          showHeadline: !_showTypographicBanner,
-                                          below: _deepDisclosures(layout),
-                                          linkIndex: _linkIndex,
-                                          onWordTap: _onWordTap,
-                                        ),
-                                      ReadingDepth.deep => Column(
-                                          key: const ValueKey('deep'),
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: sections,
-                                        ),
-                                    },
+                          ],
+                          const SizedBox(height: AppSpacing.s12),
+                          if (_parallel)
+                            _ParallelReading(
+                              key: const ValueKey('parallel'),
+                              story: story,
+                              state: _state,
+                              linkIndex: _linkIndex,
+                              onWordTap: _onWordTap,
+                            )
+                          else
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: sections,
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -1835,352 +1692,60 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
     );
   }
 
-  /// বিস্তারিত redesign (2026-11-28): the deep layer groups the
-  /// post-lead body into clear [NirjasAccordion] sections — the
-  /// SAME component as the 30s / 2min disclosures (border + hard
-  /// shadow, pressed state drops the shadow), so the two layers
-  /// stay consistent. NOTHING is removed: every block the old
-  /// expanded layer showed lives in exactly one section, in the
-  /// same order — fact tiles + chart, bullets, why it matters,
-  /// exam Q→A, self-test cloze, Story DNA, full summary + sources,
-  /// see-more links (+ mentioned chips + related stories), learning
-  /// module, exam-prep bottom cluster. A section renders only when
-  /// it has content (same guards as before); accordion bodies are
-  /// built lazily, so a closed section adds no widgets to the tree.
-  ///
-  /// Default state: the FIRST section that renders is OPEN, the
-  /// rest CLOSED — the reader lands on the key facts and opens
-  /// what they want. Accordions are INDEPENDENT: opening one never
-  /// closes another. The lead (meta, headline, one-liner, evidence
-  /// button) stays above the sections, always visible. The full
-  /// summary keeps its own controlled accordion ([_FullSummary],
-  /// closed by default) instead of being wrapped in a second one.
-  List<Widget> _deepSections(
-    StoryLayout layout,
-    Color ink,
-    Color accent,
-    Color textAccent,
-    Color hairline,
-  ) {
-    final story = _story;
-    final edition = _edition;
-    final lang = _state.lang;
-    final newsLang = _state.newsLang;
-    // First rendered section opens; the flag is consumed once.
-    var firstOpen = true;
-    NirjasAccordion section({
-      required String title,
-      required String tag,
-      required NirjasFill fill,
-      required Widget body,
-    }) {
-      final open = firstOpen;
-      firstOpen = false;
-      return NirjasAccordion(
-        title: title,
-        tag: tag,
-        fill: fill,
-        initiallyOpen: open,
-        body: body,
-      );
-    }
-
-    final out = <Widget>[const SizedBox(height: AppSpacing.s24)];
-    void addSection(Widget w) {
-      if (out.length > 1) {
-        out.add(const SizedBox(height: AppSpacing.s12));
-      }
-      out.add(w);
-    }
-
-    if (layout.tiles.isNotEmpty) {
-      addSection(section(
-        title: _state.t('remember'),
-        tag: lang == 'bn' ? 'তথ্য' : 'Facts',
-        fill: NirjasFill.sage,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            RememberSection(
-              tiles: layout.tiles,
-              lang: newsLang,
-              onCustomize: () => _openRememberBuilder(context, _state),
-            ),
-            if (layout.chart != null) ...[
-              const SizedBox(height: AppSpacing.s20),
-              _BarChart(chart: layout.chart!, lang: newsLang),
-            ],
-          ],
-        ),
-      ));
-    }
-    if (layout.bullets.isNotEmpty) {
-      addSection(section(
-        title: _state.t('whatHappened'),
-        tag: lang == 'bn' ? 'ঘটনা' : 'Events',
-        fill: NirjasFill.sky,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < layout.bullets.length; i++)
-              Padding(
-                padding: EdgeInsets.only(
-                  bottom: i < layout.bullets.length - 1 ? AppSpacing.s8 : 0,
-                ),
-                child: _LinkedBulletRow(
-                  text: layout.bullets[i],
-                  lang: newsLang,
-                  style: AppType.storyBody.copyWith(color: ink),
-                  accent: accent,
-                  linkIndex: _linkIndex,
-                  onWordTap: _onWordTap,
-                ),
-              ),
-          ],
-        ),
-      ));
-    }
-    if (layout.whySentence != null) {
-      addSection(section(
-        title: _state.t('whyItMatters'),
-        tag: lang == 'bn' ? 'গুরুত্ব' : 'Why',
-        fill: NirjasFill.sand,
-        body: Text(
-          storyDigits(layout.whySentence!, newsLang),
-          textAlign: TextAlign.justify,
-          style: AppType.storyBody.copyWith(color: ink),
-        ),
-      ));
-    }
-    if (layout.qa.isNotEmpty) {
-      addSection(section(
-        title: _state.t('examAppearance'),
-        tag: 'BCS',
-        fill: NirjasFill.blush,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < layout.qa.length; i++) ...[
-              _QaRow(
-                  pair: layout.qa[i],
-                  lang: newsLang,
-                  ink: ink,
-                  accent: textAccent),
-              if (i < layout.qa.length - 1) ...[
-                const SizedBox(height: AppSpacing.s12),
-                Container(height: 1, color: hairline),
-                const SizedBox(height: AppSpacing.s12),
-              ],
-            ],
-          ],
-        ),
-      ));
-    }
-    if (layout.cloze.isNotEmpty) {
-      addSection(section(
-        title: _state.t('selfTest'),
-        tag: lang == 'bn' ? 'যাচাই' : 'Check',
-        fill: NirjasFill.sand,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < layout.cloze.length; i++)
-              Padding(
-                padding: EdgeInsets.only(
-                  bottom: i < layout.cloze.length - 1 ? AppSpacing.s12 : 0,
-                ),
-                child: _ClozeCard(
-                  card: layout.cloze[i],
-                  index: i,
-                  revealed: _revealed.contains(i),
-                  onReveal: () => setState(() => _revealed.add(i)),
-                  editionDate: edition.date,
-                  storyId: story.id,
-                  state: _state,
-                  lang: newsLang,
-                ),
-              ),
-          ],
-        ),
-      ));
-    }
-    addSection(section(
-      title: lang == 'bn' ? 'গল্পের ডিএনএ' : 'Story DNA',
-      tag: 'DNA',
-      fill: NirjasFill.sky,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: _dnaBlock(context),
-      ),
-    ));
-    addSection(_FullSummary(
-      layout: layout,
-      lang: lang,
-      newsLang: newsLang,
-      state: _state,
-      open: _summaryOpen,
-      onToggle: () => setState(() => _summaryOpen = !_summaryOpen),
-      linkIndex: _linkIndex,
-      onWordTap: _onWordTap,
-    ));
-    addSection(section(
-      title: lang == 'bn' ? 'আরও দেখুন' : 'See more',
-      tag: lang == 'bn' ? 'আরও' : 'More',
-      fill: NirjasFill.sand,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: AppSpacing.s8,
-            runSpacing: AppSpacing.s8,
-            children: [
-              _DetailLink(
-                label: 'ঘটনার সময়রেখা',
-                icon: Icons.timeline_outlined,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => EventTimelineScreen(
-                      edition: edition,
-                      story: story,
-                      state: _state,
-                    ),
-                  ),
-                ),
-              ),
-              _DetailLink(
-                label: 'জ্ঞান মানচিত্র',
-                icon: Icons.hub_outlined,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => KnowledgeMapScreen(
-                      edition: edition,
-                      story: story,
-                      state: _state,
-                    ),
-                  ),
-                ),
-              ),
-              _DetailLink(
-                label: 'তথ্য ও পরিসংখ্যান',
-                icon: Icons.bar_chart_outlined,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => DataStatsScreen(
-                      edition: edition,
-                      story: story,
-                      state: _state,
-                    ),
-                  ),
-                ),
-              ),
-              _DetailLink(
-                label: 'লিখিত অনুশীলন',
-                icon: Icons.edit_note_outlined,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => WrittenPracticeScreen(
-                      edition: edition,
-                      story: story,
-                      state: _state,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          _mentionedChips(newsLang),
-          _relatedStoriesSection(ink, newsLang),
-        ],
-      ),
-    ));
-    if (story.learningModule != null) {
-      addSection(section(
-        title: lang == 'bn' ? 'শেখার মডিউল' : 'Learning module',
-        tag: lang == 'bn' ? 'মডিউল' : 'Module',
-        fill: NirjasFill.sky,
-        body: LearningModuleSection(
-          module: story.learningModule!,
-          lang: newsLang,
-          state: _state,
-        ),
-      ));
-    }
-    addSection(section(
-      title: lang == 'bn' ? 'পরীক্ষার প্রস্তুতি' : 'Exam prep',
-      tag: 'BCS',
-      fill: NirjasFill.blush,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: _bottomCluster(context, layout),
-      ),
-    ));
-    return out;
-  }
-
-  /// The detailed content as disclosures for the 30s / 2min layers
-  /// (ONE article page, Rudro 2026-11-26 22:15): the same sections
-  /// the বিস্তারিত layer shows expanded — fact tiles, bullets, why
-  /// it matters, exam Q→A, self-test, full summary + sources,
-  /// timeline / map / stats / written-practice links, learning
-  /// module — present on the SAME page below the summary, each
-  /// behind a disclosure that is CLOSED by default (the reader
-  /// opens what they want; nothing is a separate page). The lead
-  /// (meta + headline + one-liner) is NOT repeated here: the 30s
-  /// capsule above already shows it, so the one-liner stays a
-  /// single widget on the page. Disclosure children are built only
-  /// when opened, so a closed section adds no widgets to the tree.
-  /// The detailed content as evidence accordions for the 30s /
-  /// 2min layers (ONE article page, Rudro 2026-11-26 22:15): the
-  /// same sections the বিস্তারিত layer shows expanded — fact tiles,
-  /// bullets, why it matters, exam Q→A, self-test, full summary +
-  /// sources, timeline / map / stats / written-practice links,
-  /// learning module, connections — present on the SAME page below
-  /// the summary, each behind a NirjasAccordion that is CLOSED by
-  /// default (§8.1 Level 2). The accordions are INDEPENDENT (§7.6):
-  /// opening one never closes another. The lead (meta + headline +
-  /// one-liner) is NOT repeated here: the 30s capsule above already
-  /// shows it, so the one-liner stays a single widget on the page.
+  /// Background reading (GPT 5fd75ccd, merged 2026-12-24): offline
+  /// reference Twin Compares + related passport buttons for this
+  /// story. Rendered ONCE, inside the deep disclosures below the
+  /// open story body, so the compact first screen stays story-first.
+  /// Knowledge Map / Event Timeline buttons are NOT repeated here —
+  /// the see-more links in [_deepDisclosures] already carry them.
   Widget _relatedReading() {
     final refs = _story.references;
     final passports = relatedPassports(refs);
     final bn = _state.lang == 'bn';
-    if (refs.matched.isEmpty && passports.isEmpty) return const SizedBox.shrink();
+    if (refs.matched.isEmpty && passports.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.s16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(bn ? 'খবরের পটভূমি' : 'Background reading', style: AppType.title),
+        Text(bn ? 'খবরের পটভূমি' : 'Background reading',
+            style: AppType.title),
         for (final topic in refs.matched)
           Builder(builder: (context) {
             final pair = referenceTwin(topic).content;
             return ExpansionTile(
-              key: PageStorageKey('compare-${_edition.date}-${_story.id}-${topic['id']}'),
+              key: PageStorageKey(
+                  'compare-${_edition.date}-${_story.id}-${topic['id']}'),
               tilePadding: EdgeInsets.zero,
               leading: const Icon(Icons.compare_arrows),
-              title: Text(bn ? '${pair.a.nameBn} ও ${pair.b.nameBn}' : '${pair.a.nameEn} vs ${pair.b.nameEn}'),
+              title: Text(bn
+                  ? '${pair.a.nameBn} ও ${pair.b.nameBn}'
+                  : '${pair.a.nameEn} vs ${pair.b.nameEn}'),
               subtitle: Text(bn ? 'পাশাপাশি তুলনা' : 'Twin Compare'),
-              children: [CompareView(content: pair, decisiveLabel: bn ? 'মূল পার্থক্য' : 'Key difference')],
+              children: [
+                CompareView(
+                    content: pair,
+                    decisiveLabel: bn ? 'মূল পার্থক্য' : 'Key difference')
+              ],
             );
           }),
         Wrap(spacing: AppSpacing.s8, children: [
-          if (_story.knowledgeMap?.nodes.isNotEmpty == true)
-            TextButton.icon(icon: const Icon(Icons.hub_outlined),
-              label: Text(bn ? 'জ্ঞান মানচিত্র' : 'Knowledge Map'),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => KnowledgeMapScreen(edition:_edition, story:_story, state:_state)))),
-          if (_story.timeline.isNotEmpty)
-            TextButton.icon(icon: const Icon(Icons.timeline),
-              label: Text(bn ? 'সময়রেখা' : 'Event Timeline'),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => EventTimelineScreen(edition:_edition, story:_story, state:_state)))),
           for (final p in passports)
-            TextButton.icon(icon: const Icon(Icons.book_outlined),
-              label: Text(bn ? p.nameBn : p.nameEn),
-              onPressed: () => _openPassportSheet(context, p.id)),
+            TextButton.icon(
+                icon: const Icon(Icons.book_outlined),
+                label: Text(bn ? p.nameBn : p.nameEn),
+                onPressed: () => _openPassportSheet(context, p.id)),
         ]),
       ]),
     );
   }
 
+  /// Deep material behind disclosures, below the open story body
+  /// (compact layout 2026-12-23): distinct exam Q/A, self-test,
+  /// full summary, see-more links, Story DNA, connections,
+  /// learning module, exam prep. Accordions are independent and
+  /// closed by default; a section with no content renders no
+  /// accordion at all.
   Widget _deepDisclosures(StoryLayout layout) {
     final story = _story;
     final edition = _edition;
@@ -2189,76 +1754,18 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
     final ink = AppColors.inkFor(Theme.of(context).brightness);
     final textAccent =
         AppColors.storyTextAccentFor(Theme.of(context).brightness);
-    final accent = AppColors.storyAccentFor(Theme.of(context).brightness);
     final hairline = AppColors.storyHairlineFor(Theme.of(context).brightness);
     // Accordion bodies are built only when opened (NirjasAccordion
     // builds its body lazily), so a closed section adds no widgets
-    // to the tree.
+    // to the tree. A section with no content renders NO accordion
+    // at all (2026-12-23: template why / Remember-repeat exam Q/A
+    // now hide — an empty accordion title would promise content
+    // that is not there, and the why body force-unwraps its text).
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: AppSpacing.s24),
         _relatedReading(),
-        if (layout.tiles.isNotEmpty)
-          NirjasAccordion(
-            title: _state.t('remember'),
-            tag: lang == 'bn' ? 'তথ্য' : 'Facts',
-            fill: NirjasFill.sage,
-            body: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                RememberSection(
-                  tiles: layout.tiles,
-                  lang: newsLang,
-                  onCustomize: () => _openRememberBuilder(context, _state),
-                ),
-                if (layout.chart != null) ...[
-                  const SizedBox(height: AppSpacing.s20),
-                  _BarChart(chart: layout.chart!, lang: newsLang),
-                ],
-              ],
-            ),
-          ),
-        if (layout.bullets.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.s12),
-          NirjasAccordion(
-            title: _state.t('whatHappened'),
-            tag: lang == 'bn' ? 'ঘটনা' : 'Events',
-            fill: NirjasFill.sky,
-            body: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = 0; i < layout.bullets.length; i++)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      bottom: i < layout.bullets.length - 1 ? AppSpacing.s8 : 0,
-                    ),
-                    child: _LinkedBulletRow(
-                      text: layout.bullets[i],
-                      lang: newsLang,
-                      style: AppType.storyBody.copyWith(color: ink),
-                      accent: accent,
-                      linkIndex: _linkIndex,
-                      onWordTap: _onWordTap,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-        if (layout.whySentence != null) ...[
-          const SizedBox(height: AppSpacing.s12),
-          NirjasAccordion(
-            title: _state.t('whyItMatters'),
-            tag: lang == 'bn' ? 'গুরুত্ব' : 'Why',
-            fill: NirjasFill.sand,
-            body: Text(
-              storyDigits(layout.whySentence!, newsLang),
-              textAlign: TextAlign.justify,
-              style: AppType.storyBody.copyWith(color: ink),
-            ),
-          ),
-        ],
+        const SizedBox(height: AppSpacing.s16),
         if (layout.qa.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.s12),
           NirjasAccordion(
@@ -2332,7 +1839,7 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
           runSpacing: AppSpacing.s8,
           children: [
             _DetailLink(
-              label: 'ঘটনার সময়রেখা',
+              label: lang == 'bn' ? 'ঘটনার সময়রেখা' : 'Event Timeline',
               icon: Icons.timeline_outlined,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
@@ -2345,7 +1852,7 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
               ),
             ),
             _DetailLink(
-              label: 'জ্ঞান মানচিত্র',
+              label: lang == 'bn' ? 'জ্ঞান মানচিত্র' : 'Knowledge Map',
               icon: Icons.hub_outlined,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
@@ -2358,7 +1865,7 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
               ),
             ),
             _DetailLink(
-              label: 'তথ্য ও পরিসংখ্যান',
+              label: lang == 'bn' ? 'তথ্য ও পরিসংখ্যান' : 'Data & Stats',
               icon: Icons.bar_chart_outlined,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
@@ -2371,7 +1878,7 @@ class _StoryDetailScreenState extends State<StoryDetailScreen> {
               ),
             ),
             _DetailLink(
-              label: 'লিখিত অনুশীলন',
+              label: lang == 'bn' ? 'লিখিত অনুশীলন' : 'Written Practice',
               icon: Icons.edit_note_outlined,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
@@ -2495,6 +2002,7 @@ class _StoryBanner extends StatelessWidget {
   /// typographic banner instead of fetching the image.
   final bool offerTapToLoad;
   final VoidCallback? onTapToLoad;
+  final VoidCallback? onCategoryTap;
   final VoidCallback onImageError;
 
   const _StoryBanner({
@@ -2505,6 +2013,7 @@ class _StoryBanner extends StatelessWidget {
     required this.typographic,
     this.offerTapToLoad = false,
     this.onTapToLoad,
+    this.onCategoryTap,
     required this.onImageError,
   });
 
@@ -2549,56 +2058,44 @@ class _StoryBanner extends StatelessWidget {
   Widget _typographicBanner(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final fill = AppColors.primaryFor(brightness);
-    // §13.3: the generated artwork NO LONGER sits behind the
-    // headline text (the old full-bleed art collided with it). The
-    // text sits on the flat accent fill; the art is its own strip
-    // below the text. Text on the fill is the on-accent token
-    // (white 5.45:1 light, #1B1F24 6.46:1 dark). The old kicker used
-    // the accent TEXT colour on the accent FILL — invisible — and is
-    // fixed here to the same on-accent token.
     final bannerInk = AppColors.onAccentFor(brightness);
-    final module = story.learningModule;
-    final figure = module?.heroFigure;
-    final figureLabel = module?.heroLabel;
+    // Compact hero (Rudro 2026-12-23): category + headline only.
+    // No giant numeral, no question subline, no art strip — the
+    // old hero ate half the first screen before the story began.
+    // The forest fill + serif headline keep the editorial identity
+    // at a fraction of the height.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
           color: fill,
-          padding: AppShapes.banner.padding,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screen,
+            AppSpacing.s12,
+            AppSpacing.screen,
+            AppSpacing.s16,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                sectionName(sectionFor(story.category), lang),
-                style: AppType.label.copyWith(
-                  letterSpacing: 0.6,
-                  color: bannerInk,
+              InkWell(
+                onTap: onCategoryTap,
+                child: Text(
+                  sectionName(sectionFor(story.category), lang),
+                  style: AppType.label.copyWith(
+                    letterSpacing: 0.6,
+                    color: bannerInk,
+                  ),
                 ),
               ),
-              if (figure != null && figure.trim().isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.s12),
-                Text(
-                  storyDigits(figure, lang),
-                  style: AppType.numeral.copyWith(color: bannerInk),
-                ),
-                if (figureLabel != null && figureLabel.trim().isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.s4),
-                  Text(
-                    storyDigits(figureLabel, lang),
-                    style: AppType.caption.copyWith(color: bannerInk),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.s12),
-              ] else
-                const SizedBox(height: AppSpacing.s8),
+              const SizedBox(height: AppSpacing.s4),
               Hero(
                 tag: heroTag,
                 child: Material(
                   type: MaterialType.transparency,
                   child: Text(
                     story.headlineIn(lang),
-                    style: AppType.displayL.copyWith(
+                    style: AppType.storyHeadline.copyWith(
                       color: bannerInk,
                     ),
                   ),
@@ -2606,12 +2103,6 @@ class _StoryBanner extends StatelessWidget {
               ),
             ],
           ),
-        ),
-        // Generated, offline, rights-free artwork (lib/design/) as
-        // its own decorative strip — never behind text.
-        SizedBox(
-          height: 96,
-          child: BannerArt(category: story.category, storyId: story.id),
         ),
         if (offerTapToLoad)
           Semantics(
@@ -2683,7 +2174,9 @@ class _ImageBanner extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AspectRatio(
-          aspectRatio: 16 / 9,
+          // Compact (2026-12-23): shorter than 16:9 so the story
+          // text starts in the first screen.
+          aspectRatio: 21 / 9,
           child: Image.network(
             imageUrl,
             fit: BoxFit.cover,
@@ -2911,23 +2404,17 @@ class _DetailLink extends StatelessWidget {
 }
 
 class _MetaLine extends StatelessWidget {
-  final String category;
+  /// Null when the category already sits in the typographic hero.
+  final String? category;
   final String date;
   final String? source;
-  final String? level;
   final String lang;
-
-  /// When the topic has other stories, the category is a link to
-  /// them (accent colour on a sky highlight, §5 — never an
-  /// underline). Null → the category is plain text: never a dead
-  /// link.
   final VoidCallback? onCategoryTap;
 
   const _MetaLine({
     required this.category,
     required this.date,
     required this.source,
-    required this.level,
     required this.lang,
     this.onCategoryTap,
   });
@@ -2937,165 +2424,47 @@ class _MetaLine extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     final secondary = AppColors.secondaryFor(brightness);
     final accent = AppColors.storyAccentFor(brightness);
-    // Relevance dots keep the fill accent; the level word is text,
-    // so it takes the text accent (Stage 4 token split).
-    final textAccent = AppColors.storyTextAccentFor(brightness);
-    final ink = AppColors.inkFor(brightness);
-    final hairline = AppColors.storyHairlineFor(brightness);
-    final filled = switch (level) {
-      'High' => 3,
-      'Medium' => 2,
-      'Low' => 1,
-      _ => 0,
-    };
-    final levelWord = switch (level) {
-      'High' => lang == 'bn' ? 'উচ্চ' : 'High',
-      'Medium' => lang == 'bn' ? 'মধ্যম' : 'Medium',
-      'Low' => lang == 'bn' ? 'কম' : 'Low',
-      _ => '',
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    // ONE meta line (compact layout 2026-12-23): category (when
+    // not in the hero) · date · source. No relevance dots, no
+    // duplicate category/source pills below it.
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (onCategoryTap != null)
-              InkWell(
-                onTap: onCategoryTap,
-                child: Container(
-                  // §5: links never underline Bangla text — the link
-                  // is the accent colour on a sky highlight block.
-                  color: AppColors.skyFor(brightness),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.s4,
-                  ),
-                  child: Text(
-                    category,
-                    style: AppType.caption.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: accent,
-                    ),
+        if (category != null) ...[
+          if (onCategoryTap != null)
+            InkWell(
+              onTap: onCategoryTap,
+              child: Container(
+                color: AppColors.skyFor(brightness),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s4,
+                ),
+                child: Text(
+                  category!,
+                  style: AppType.caption.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: accent,
                   ),
                 ),
-              )
-            else
-              Text(
-                category,
-                style: AppType.caption.copyWith(color: secondary),
               ),
+            )
+          else
             Text(
-              ' · $date${source != null ? ' · $source' : ''}',
+              category!,
               style: AppType.caption.copyWith(color: secondary),
             ),
-          ],
-        ),
-        if (filled > 0) ...[
-          const SizedBox(height: AppSpacing.s8),
-          // Wrap, not Row: at 200% text the label + dots + word do
-          // not fit one line, and the dots + word drop below instead
-          // of overflowing past the screen edge.
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.s8,
-            runSpacing: AppSpacing.s4,
-            children: [
-              Text(
-                lang == 'bn' ? 'পরীক্ষায় গুরুত্ব' : 'Exam relevance',
-                style: AppType.caption
-                    .copyWith(color: ink, fontWeight: FontWeight.w700),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(3, (i) {
-                  final on = i < filled;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: AppSpacing.s4),
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: AppShapes.dot,
-                        color: on ? accent : Colors.transparent,
-                        border:
-                            on ? null : Border.all(color: hairline, width: 1.5),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-              Text(
-                levelWord,
-                style: AppType.caption
-                    .copyWith(color: textAccent, fontWeight: FontWeight.w700),
-              ),
-            ],
+          Text(
+            ' · ',
+            style: AppType.caption.copyWith(color: secondary),
           ),
         ],
+        Text(
+          '$date${source != null ? ' · $source' : ''}',
+          style: AppType.caption.copyWith(color: secondary),
+        ),
       ],
     );
   }
-}
-
-/// Phase 3 (§9.3, §7.3): the category tag fill — sage for
-/// Bangladesh, sky for World, sand for Economy and Banking, blush
-/// for Politics / Editorial, surface otherwise. Ink text on every
-/// fill (measured 5.3-12.2:1, Phase 1).
-NirjasFill _categoryFill(String section) => switch (section) {
-      'Bangladesh' => NirjasFill.sage,
-      'World' => NirjasFill.sky,
-      'Economy & Banking' => NirjasFill.sand,
-      'Politics' || 'Editorial' => NirjasFill.blush,
-      _ => NirjasFill.surface,
-    };
-
-/// Sticker text (Rudro 2026-12-10): the fact as a STATEMENT from the
-/// article — the tile's own sentence — not a "question: answer" pair.
-/// The Remember cards (RememberFactCards, tap-to-reveal) keep the
-/// question form; the stickers under "In one line" read as
-/// statements. The tile's `original` is the source sentence, but
-/// for some facts it is a whole passage, so only its first
-/// sentence is used, and only when
-/// it is short enough for a sticker and still carries the figure.
-/// Anything else falls back to the existing "label: value" form.
-String _stickerStatement(FactTile tile) {
-  final value = tile.displayValue.trim();
-  final original = tile.original?.trim() ?? '';
-  if (original.isNotEmpty) {
-    final first = firstSentence(original).trim();
-    if (first.isNotEmpty &&
-        first != value &&
-        first.length > value.length + 3 &&
-        first.length <= 110 &&
-        _stickerCarriesFigure(first, value)) {
-      return first;
-    }
-  }
-  return tile.label.isNotEmpty
-      ? '${tile.label}: ${tile.displayValue}'
-      : tile.displayValue;
-}
-
-/// True when [sentence] carries the figure from [value]: the value's
-/// digits (Bengali digits normalised to ASCII) appear in the
-/// sentence. A date fact fails this on purpose — its sentence is
-/// about the story, not the date — so it keeps the question form.
-bool _stickerCarriesFigure(String sentence, String value) {
-  String digits(String s) {
-    final buf = StringBuffer();
-    for (final c in s.runes) {
-      if (c >= 0x09E6 && c <= 0x09EF) {
-        buf.writeCharCode(0x30 + (c - 0x09E6));
-      } else if (c >= 0x30 && c <= 0x39) {
-        buf.writeCharCode(c);
-      }
-    }
-    return buf.toString();
-  }
-
-  final vd = digits(value);
-  if (vd.isEmpty) return false;
-  return digits(sentence).contains(vd);
 }
 
 /// Small bar chart for 3+ comparable numbers: value above the bar,
@@ -4364,16 +3733,19 @@ class _ShareCard extends StatelessWidget {
   }
 }
 
-/// The "Exam relevance" WHY (Addendum §8): a human-readable
-/// reason, never a bare number like "9.0".
-/// Priority: the story's own examRelevanceWhy; then a real count
-/// of linked past-paper questions (only when the bank actually
-/// contains linked, sourced questions — currently empty, so this
-/// branch does not fire); then the syllabus topic + marks bucket;
-/// finally the story's category as a plain reason.
-String _examRelevanceReason(Story story, String lang, int pastPaperLinks) {
+/// The "Exam relevance" WHY (Addendum §8): a human-readable,
+/// SPECIFIC reason — a syllabus topic/node, a marks bucket, or a
+/// real count of linked past-paper questions. Null when the story
+/// carries none of those: the generic category template ("Banking
+/// and finance -- core BCS/Bank economy topic.") and the old
+/// "সাম্প্রতিক ঘটনা, পরীক্ষার সিলেবাসের সঙ্গে যুক্ত" fallback name
+/// no subject or node, so the badge hides instead of filling space
+/// (Rudro 2026-12-23).
+String? _examRelevanceReason(Story story, String lang, int pastPaperLinks) {
   final why = story.examRelevanceWhy?.trim();
-  if (why != null && why.isNotEmpty) return why;
+  if (why != null && why.isNotEmpty && !isGenericExamRelevance(why)) {
+    return why;
+  }
   if (pastPaperLinks > 0) {
     return lang == 'bn'
         ? 'এই বিষয়ের সঙ্গে ${storyDigits('$pastPaperLinks', lang)}টি অতীতের প্রশ্ন যুক্ত আছে'
@@ -4387,9 +3759,7 @@ String _examRelevanceReason(Story story, String lang, int pastPaperLinks) {
         : 'সিলেবাস: $topic';
   }
   if (bucket != null && bucket.isNotEmpty) return 'নম্বরের ধাপ: $bucket';
-  return lang == 'bn'
-      ? 'সাম্প্রতিক ঘটনা, পরীক্ষার সিলেবাসের সঙ্গে যুক্ত'
-      : 'Current affairs, linked to the exam syllabus';
+  return null;
 }
 
 /// "Last verified" date for a story, as a Bangla date when the
@@ -4420,6 +3790,9 @@ class _ExamRelevanceBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reason = _examRelevanceReason(story, lang, pastPaperLinks);
+    // No specific subject/node/question-type angle → no badge.
+    if (reason == null) return const SizedBox.shrink();
     final brightness = Theme.of(context).brightness;
     final accent = AppColors.accentFor(brightness);
     // Exam-relevance callout: the kit's sharp card surface with an
@@ -4451,10 +3824,7 @@ class _ExamRelevanceBadge extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.s4),
           Text(
-            storyDigits(
-              _examRelevanceReason(story, lang, pastPaperLinks),
-              lang,
-            ),
+            storyDigits(reason, lang),
             textAlign: TextAlign.justify,
             style: AppType.bodySmall.copyWith(
                 color: AppColors.inkFor(Theme.of(context).brightness)),
@@ -4511,107 +3881,6 @@ class _ViewEvidenceButton extends StatelessWidget {
   }
 }
 
-/// The capsule's 3 likely MCQs (Addendum §2): the FIRST THREE from
-/// the story's own learning-module mcq_practice — never invented.
-/// Each shows its options with the correct one marked, plus its
-/// explanation (when the module carries one) with the source +
-/// "Last verified" label. No module / no MCQs → an honest note.
-class _CapsuleMcqs extends StatelessWidget {
-  final Story story;
-  final String lang;
-
-  const _CapsuleMcqs({required this.story, required this.lang});
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final mcqs = (story.learningModule?.mcqPractice ?? const <LmMcq>[])
-        .where((m) => isValidQuizOptions(
-              [for (final k in m.optionKeys) m.options[k] ?? ''],
-              m.optionKeys.indexOf(m.correct),
-            ))
-        .toList();
-    if (mcqs.isEmpty) {
-      return Text(
-        'এই খবরের জন্য পরীক্ষার প্রশ্ন এখনও তৈরি হয়নি।',
-        textAlign: TextAlign.justify,
-        style: AppType.bodySmall
-            .copyWith(height: 1.7, color: AppColors.secondaryFor(brightness)),
-      );
-    }
-    final shown = mcqs.take(3).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < shown.length; i++) ...[
-          Text(
-            'প্রশ্ন ${storyDigits('${i + 1}', lang)}: ${shown[i].question}',
-            style: AppType.rowSummary.copyWith(
-                color: AppColors.inkFor(Theme.of(context).brightness),
-                fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: AppSpacing.s8),
-          for (final key in shown[i].optionKeys)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.s4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$key. ',
-                    style: AppType.bodySmall.copyWith(
-                        color: key == shown[i].correct
-                            ? AppColors.storyTextAccentFor(brightness)
-                            : null,
-                        fontWeight: key == shown[i].correct
-                            ? FontWeight.w800
-                            : FontWeight.w400),
-                  ),
-                  Expanded(
-                    child: Text(
-                      shown[i].options[key] ?? '',
-                      style: AppType.bodySmall.copyWith(
-                          color: key == shown[i].correct
-                              ? AppColors.storyTextAccentFor(brightness)
-                              : null,
-                          fontWeight: key == shown[i].correct
-                              ? FontWeight.w700
-                              : FontWeight.w400),
-                    ),
-                  ),
-                  if (key == shown[i].correct)
-                    Icon(
-                      Icons.check_circle,
-                      size: AppIconSizes.small,
-                      color: AppColors.storyTextAccentFor(brightness),
-                    ),
-                ],
-              ),
-            ),
-          // No explanation inline: the capsule shows the likely
-          // questions + options only. The explanation lives in the
-          // learning module's own MCQ section, revealed on tap
-          // there — rendering it inline here exposed stored
-          // explanation text (e.g. the QR story's 'NPSB-এর',
-          // a hyphenated Bengali suffix on a Latin stem the
-          // Phase 4 scan forbids) on every 2-minute view, and
-          // gave the answer away before the reader tried.
-          const SizedBox(height: AppSpacing.s4),
-          _SourceVerifiedLine(story: story, lang: lang),
-          if (i < shown.length - 1) ...[
-            const SizedBox(height: AppSpacing.s12),
-            Container(
-              height: 1,
-              color: AppColors.storyHairlineFor(brightness),
-            ),
-            const SizedBox(height: AppSpacing.s12),
-          ],
-        ],
-      ],
-    );
-  }
-}
-
 /// One collapsible disclosure for a deep section on the 30s / 2min
 /// layers (ONE article page, Rudro 2026-11-26 22:15). Closed by
 /// default; children are built ONLY when opened, so a closed
@@ -4639,7 +3908,9 @@ class _SimpleExplanation extends StatelessWidget {
     final paragraphs = <String>[];
     void add(String? text) {
       final t = text?.trim();
-      if (t != null && t.isNotEmpty && !paragraphs.contains(t)) {
+      // Restatement-aware (2026-12-23), not just exact equality:
+      // the why/bullet must not repeat the gist in other words.
+      if (t != null && t.isNotEmpty && !isRestatement(t, paragraphs)) {
         paragraphs.add(t);
       }
     }
@@ -4681,304 +3952,6 @@ class _SimpleExplanation extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// 30-second layer (§4 + Exam Capsule, Addendum §2): headline +
-/// key fact + one-sentence summary at the top, then the memory
-/// hook, the "Exam relevance" badge with the WHY, the source +
-/// "Last verified" line, and the evidence button. The memory hook
-/// is the story's own memoryHook; when it is absent (or identical
-/// to the one-liner) the one-liner itself is the hook and is NOT
-/// rendered a second time.
-/// ONE article page (Rudro 2026-11-26 22:15): the full detailed
-/// content is present on this SAME page below the summary, as
-/// [below] — disclosures closed by default, reachable by tapping.
-/// The 30s view never removes the detailed content.
-class _QuickReading extends StatelessWidget {
-  final Story story;
-  final StoryLayout layout;
-  final String lang;
-  final Color ink;
-  final Color textAccent;
-  final bool showHeadline;
-  final int pastPaperLinks;
-  final AppState state;
-  final Widget? below;
-
-  const _QuickReading({
-    super.key,
-    required this.story,
-    required this.layout,
-    required this.lang,
-    required this.ink,
-    required this.textAccent,
-    this.showHeadline = true,
-    required this.pastPaperLinks,
-    required this.state,
-    this.below,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final one = story.oneLinerIn(lang) ?? layout.oneLiner;
-    final firstTile = layout.tiles.isNotEmpty ? layout.tiles.first : null;
-    final hook = story.memoryHook?.trim();
-    final showHook = hook != null && hook.isNotEmpty && hook != one.trim();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (showHeadline) ...[
-          Text(
-            story.headlineIn(lang),
-            style: AppType.storyHeadline.copyWith(color: ink),
-          ),
-          const SizedBox(height: AppSpacing.s16),
-        ],
-        if (firstTile != null) ...[
-          const StoryLabelHeading(label: 'মূল সংখ্যা'),
-          const SizedBox(height: AppSpacing.s8),
-          Text(
-            storyDigits(
-              firstTile.label.isNotEmpty
-                  ? '${firstTile.label}: ${firstTile.value}'
-                  : firstTile.value,
-              lang,
-            ),
-            style: AppType.title.copyWith(
-              fontWeight: FontWeight.w700,
-              color: ink,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.s16),
-        ],
-        const StoryLabelHeading(label: 'এক লাইনে'),
-        const SizedBox(height: AppSpacing.s8),
-        // §9.3 essence block (sage) + key-fact stickers (max 3,
-        // alternating tilt) for the 30-second view.
-        NirjasBlock(
-          fill: NirjasFill.sage,
-          child: Text(
-            storyDigits(one, lang),
-            textAlign: TextAlign.justify,
-            style: AppType.storyOneLiner.copyWith(color: ink),
-          ),
-        ),
-        if (layout.tiles.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.s16),
-          Wrap(
-            spacing: AppSpacing.s12,
-            runSpacing: AppSpacing.s12,
-            children: [
-              for (var i = 0; i < layout.tiles.length && i < 3; i++)
-                NirjasSticker(
-                  label: storyDigits(
-                    _stickerStatement(layout.tiles[i]),
-                    lang,
-                  ),
-                  fill: const [
-                    NirjasFill.sand,
-                    NirjasFill.sky,
-                    NirjasFill.blush,
-                  ][i],
-                  angle: const [-0.05, 0.04, -0.03][i],
-                ),
-            ],
-          ),
-        ],
-        if (showHook) ...[
-          const SizedBox(height: AppSpacing.s16),
-          const StoryLabelHeading(label: 'মনে রাখার সূত্র'),
-          const SizedBox(height: AppSpacing.s8),
-          Text(
-            storyDigits(hook, lang),
-            textAlign: TextAlign.justify,
-            style: AppType.storyBody.copyWith(color: ink),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.s20),
-        _ExamRelevanceBadge(
-          story: story,
-          lang: lang,
-          pastPaperLinks: pastPaperLinks,
-        ),
-        const SizedBox(height: AppSpacing.s8),
-        _SourceVerifiedLine(story: story, lang: lang),
-        const SizedBox(height: AppSpacing.s8),
-        _ViewEvidenceButton(story: story, state: state),
-        if (below != null) below!,
-      ],
-    );
-  }
-}
-
-/// 2-minute layer (§4 + Exam Capsule, Addendum §2): bullets +
-/// context + key numbers + source notes, all from the story's own
-/// fields — plus the capsule: syllabus topic + marks bucket, 3
-/// likely MCQs from the story's own learning-module mcq_practice
-/// (never invented), source + "as of" date, the "Exam relevance"
-/// badge and the evidence button. When the story has no module
-/// MCQs, the capsule says so honestly instead of inventing
-/// questions. The detailed content is present below as [below]
-/// (disclosures, closed by default) — same page, never separate.
-class _TwoMinReading extends StatelessWidget {
-  final Story story;
-  final StoryLayout layout;
-  final String lang;
-  final Color ink;
-  final Color textAccent;
-  final int pastPaperLinks;
-  final AppState state;
-  final Widget? below;
-
-  /// False when the typographic banner already shows the headline:
-  /// the headline then lives in the banner only, never twice.
-  /// (Was missing: with a banner image the 2-minute layer — the
-  /// default tier — showed no headline anywhere on the page.)
-  final bool showHeadline;
-
-  /// App-wide linking: bullets + summary fallback link known
-  /// headwords, like the deep layer.
-  final LinkIndex linkIndex;
-  final void Function(WordIndexEntry entry) onWordTap;
-
-  const _TwoMinReading({
-    super.key,
-    required this.story,
-    required this.layout,
-    required this.lang,
-    required this.ink,
-    required this.textAccent,
-    required this.pastPaperLinks,
-    required this.state,
-    this.below,
-    this.showHeadline = true,
-    required this.linkIndex,
-    required this.onWordTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final accent = AppColors.storyAccentFor(brightness);
-    final topic = story.syllabusTopic?.trim();
-    final bucket = story.marksBucket?.trim();
-    // Q2 (Rudro 2026-11-27): the 2-minute tier shows the same
-    // one-liner gist the 30s and detailed tiers show, from the
-    // story's own verified one_liner — in the same essence-block
-    // style (label + sage block) as the other tiers, above the
-    // key facts. Hidden entirely when there is no complete gist,
-    // as in the detailed tier.
-    final one = story.oneLinerIn(lang) ?? layout.oneLiner;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (showHeadline) ...[
-          Text(
-            story.headlineIn(lang),
-            style: AppType.storyHeadline.copyWith(color: ink),
-          ),
-          const SizedBox(height: AppSpacing.s16),
-        ],
-        if (one.trim().isNotEmpty) ...[
-          StoryLabelHeading(label: state.t('oneLiner')),
-          const SizedBox(height: AppSpacing.s8),
-          NirjasBlock(
-            fill: NirjasFill.sage,
-            child: Text(
-              storyDigits(one, lang),
-              textAlign: TextAlign.justify,
-              style: AppType.storyOneLiner.copyWith(color: ink),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.s16),
-        ],
-        const LearnSectionLabel('২ মিনিটে মূল কথা'),
-        // §9.3: "What happened" lives in a Reading Block.
-        NirjasReadingBlock(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (layout.bullets.isNotEmpty)
-                for (final b in layout.bullets)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.s8),
-                    child: _LinkedBulletRow(
-                      text: b,
-                      lang: lang,
-                      style: AppType.storyBody.copyWith(color: ink),
-                      accent: accent,
-                      linkIndex: linkIndex,
-                      onWordTap: onWordTap,
-                    ),
-                  )
-              else
-                LinkedText(
-                  text: storyDigits(story.summaryIn(lang), lang),
-                  index: linkIndex.words,
-                  onWordTap: onWordTap,
-                  textAlign: TextAlign.justify,
-                  style: AppType.storyBody.copyWith(color: ink),
-                ),
-            ],
-          ),
-        ),
-        if (layout.whySentence != null) ...[
-          const SizedBox(height: AppSpacing.s20),
-          const StoryLabelHeading(label: 'কেন গুরুত্বপূর্ণ'),
-          const SizedBox(height: AppSpacing.s8),
-          Text(
-            storyDigits(layout.whySentence!, lang),
-            textAlign: TextAlign.justify,
-            style: AppType.storyBody.copyWith(color: ink),
-          ),
-        ],
-        if (layout.tiles.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.s20),
-          const StorySectionHeading(title: 'মনে রাখুন'),
-          const SizedBox(height: AppSpacing.s12),
-          RememberSection(
-            tiles: layout.tiles,
-            lang: lang,
-            onCustomize: () => _openRememberBuilder(context, state),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.s20),
-        _ExamRelevanceBadge(
-          story: story,
-          lang: lang,
-          pastPaperLinks: pastPaperLinks,
-        ),
-        const SizedBox(height: AppSpacing.s12),
-        const StorySectionHeading(title: 'পরীক্ষার ক্যাপসুল'),
-        const SizedBox(height: AppSpacing.s8),
-        Text(
-          topic != null && topic.isNotEmpty
-              ? 'সিলেবাস: $topic${bucket != null && bucket.isNotEmpty ? ' · $bucket' : ''}'
-              : 'সিলেবাস: ${sectionName(sectionFor(story.category), lang)}${bucket != null && bucket.isNotEmpty ? ' · $bucket' : ''}',
-          style: AppType.rowSummary
-              .copyWith(color: ink, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: AppSpacing.s12),
-        _CapsuleMcqs(story: story, lang: lang),
-        const SizedBox(height: AppSpacing.s12),
-        _SourceVerifiedLine(story: story, lang: lang),
-        const SizedBox(height: AppSpacing.s8),
-        _ViewEvidenceButton(story: story, state: state),
-        if (layout.sources.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.s20),
-          Text(
-            'সূত্র: ${layout.sources.map((s) => s.publication).join(', ')}',
-            style: AppType.caption.copyWith(
-                height: 1.6, color: AppColors.secondaryFor(brightness)),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.s8),
-        const SampleNote(
-            '২ মিনিটের সংস্করণটি খবরের নিজের তথ্য থেকে সাজানো, নতুন কিছু যোগ করা হয়নি।'),
-        if (below != null) below!,
-      ],
     );
   }
 }
